@@ -116,8 +116,8 @@ function describeRoute(path: SchoolNode[], distance: number): RouteResult {
     const next = path[i + 1];
 
     if (next.floor !== current.floor) {
-      const verb = current.kind === "elevator" ? `Take ${current.label}` : `Take ${current.label}`;
-      steps.push({ node: next, text: `${verb} to Floor ${next.floor}` });
+      const direction = next.floor > current.floor ? "up" : "down";
+      steps.push({ node: next, text: `Take ${current.label} ${direction} to Floor ${next.floor}` });
       continue;
     }
 
