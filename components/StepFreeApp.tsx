@@ -3,8 +3,22 @@
 import { Accessibility } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { findRoute } from "@/lib/graph";
+import {
+  addPlace,
+  connectPlaces,
+  createPlace,
+  downloadSchool,
+  loadSchool,
+  movePlace,
+  removeConnection,
+  removePlace,
+  resetSchool,
+  saveSchool,
+  updatePlace,
+} from "@/lib/map-edits";
 import { loadReports, REPORTS_STORAGE_KEY, saveReports, type SchoolReport } from "@/lib/reports";
-import type { FloorLevel, School } from "@/lib/types";
+import type { EditMode, FloorLevel, NodeKind, School } from "@/lib/types";
+import { MapEditorPanel } from "./MapEditorPanel";
 import { ReportDialog } from "./ReportDialog";
 import { RoutePanel } from "./RoutePanel";
 import { SchoolMap } from "./SchoolMap";
@@ -24,36 +38,65 @@ function deriveDefaults(school: School): { fromId: string; toId: string } {
   return { fromId: from.id, toId: to.id };
 }
 
-export function StepFreeApp({ school }: { school: School }) {
+export function StepFreeApp({ school: initialSchool }: { school: School }) {
+  const [school, setSchool] = useState<School>(initialSchool);
+  const [schoolLoaded, setSchoolLoaded] = useState(false);
+  const [storageStatus, setStorageStatus] = useState<"saved" | "blocked">("saved");
+
+  const [fromId, setFromId] = useState(() => deriveDefaults(initialSchool).fromId);
+  const [toId, setToId] = useState(() => deriveDefaults(initialSchool).toId);
+  const [avoidStairs, setAvoidStairs] = useState(true);
+  const [elevatorOut, setElevatorOut] = useState(false);
+  const [activeFloor, setActiveFloor] = useState<FloorLevel>(1);
+
+  const [reports, setReports] = useState<SchoolReport[] | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportsBlocked, setReportsBlocked] = useState(false);
+
+  const [editing, setEditing] = useState(false);
+  const [editMode, setEditMode] = useState<EditMode>("select");
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [connectFromId, setConnectFromId] = useState<string | null>(null);
+  const [connectError, setConnectError] = useState<string | null>(null);
+
   const places = useMemo(
     () => school.nodes.filter((node) => node.kind !== "hallway"),
     [school],
   );
-  const defaults = useMemo(() => deriveDefaults(school), [school]);
   const elevatorEdgeId = useMemo(
     () => school.edges.find((edge) => edge.kind === "elevator")?.id,
     [school],
   );
+  const selectedNode = useMemo(
+    () => school.nodes.find((node) => node.id === selectedNodeId) ?? null,
+    [school, selectedNodeId],
+  );
 
-  const [fromId, setFromId] = useState(defaults.fromId);
-  const [toId, setToId] = useState(defaults.toId);
-  const [avoidStairs, setAvoidStairs] = useState(true);
-  const [elevatorOut, setElevatorOut] = useState(false);
-  const [activeFloor, setActiveFloor] = useState<FloorLevel>(1);
-  const [reports, setReports] = useState<SchoolReport[] | null>(null);
-  const [reportOpen, setReportOpen] = useState(false);
-  const [storageBlocked, setStorageBlocked] = useState(false);
+  // Restore the edited school from this browser, if one was saved.
+  useEffect(() => {
+    const stored = loadSchool(initialSchool);
+    setSchool(stored);
+    const next = deriveDefaults(stored);
+    setFromId(next.fromId);
+    setToId(next.toId);
+    setSchoolLoaded(true);
+  }, [initialSchool]);
 
+  useEffect(() => {
+    if (!schoolLoaded) return;
+    setStorageStatus(saveSchool(school) ? "saved" : "blocked");
+  }, [school, schoolLoaded]);
+
+  // Reports
   useEffect(() => {
     setReports(loadReports());
   }, []);
 
   useEffect(() => {
     if (!reports) return;
-    setStorageBlocked(!saveReports(reports));
+    setReportsBlocked(!saveReports(reports));
   }, [reports]);
 
-  // Keep two open tabs in sync.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key === REPORTS_STORAGE_KEY || event.key === null) setReports(loadReports());
@@ -95,6 +138,99 @@ export function StepFreeApp({ school }: { school: School }) {
     setReports((current) => (current ?? []).filter((report) => report.id !== id));
   }
 
+  function toggleEdit() {
+    setEditing((current) => !current);
+    setEditMode("select");
+    setSelectedNodeId(null);
+    setConnectFromId(null);
+    setConnectError(null);
+  }
+
+  function handleMapClick(point: { x: number; y: number }) {
+    const node = createPlace({
+      floor: activeFloor,
+      kind: "room",
+      label: `New place ${school.nodes.length + 1}`,
+      x: point.x,
+      y: point.y,
+    });
+    setSchool((current) => addPlace(current, node));
+    setSelectedNodeId(node.id);
+    setEditMode("select");
+  }
+
+  function handleNodeClick(nodeId: string) {
+    if (editMode !== "connect") {
+      setSelectedNodeId(nodeId);
+      return;
+    }
+    if (!connectFromId) {
+      setConnectFromId(nodeId);
+      setConnectError(null);
+      return;
+    }
+    if (connectFromId === nodeId) {
+      setConnectFromId(null);
+      return;
+    }
+    const result = connectPlaces(school, connectFromId, nodeId);
+    setSchool(result.school);
+    setConnectError(result.error ?? null);
+    setConnectFromId(null);
+  }
+
+  function handleNodeMove(nodeId: string, point: { x: number; y: number }) {
+    setSchool((current) => movePlace(current, nodeId, point.x, point.y));
+  }
+
+  function handleRename(id: string, label: string) {
+    setSchool((current) => updatePlace(current, id, { label }));
+  }
+
+  function handleKindChange(id: string, kind: NodeKind) {
+    setSchool((current) => updatePlace(current, id, { kind }));
+  }
+
+  function handleDeleteNode(id: string) {
+    const next = removePlace(school, id);
+    setSchool(next);
+    setSelectedNodeId(null);
+    setConnectFromId((current) => (current === id ? null : current));
+    setReports((current) =>
+      current ? current.filter((report) => report.nodeId !== id) : current,
+    );
+    if (fromId === id || toId === id) {
+      const nextDefaults = deriveDefaults(next);
+      setFromId(nextDefaults.fromId);
+      setToId(nextDefaults.toId);
+    }
+  }
+
+  function handleDeleteEdge(id: string) {
+    setSchool((current) => removeConnection(current, id));
+  }
+
+  function handleEditModeChange(mode: EditMode) {
+    setEditMode(mode);
+    setConnectError(null);
+    if (mode !== "connect") setConnectFromId(null);
+  }
+
+  function handleReset() {
+    setSchool(initialSchool);
+    resetSchool();
+    setSelectedNodeId(null);
+    setConnectFromId(null);
+    setConnectError(null);
+    const next = deriveDefaults(initialSchool);
+    setFromId(next.fromId);
+    setToId(next.toId);
+  }
+
+  function handleExport() {
+    downloadSchool(school);
+  }
+
   return (
     <div className="sheet min-h-screen">
       <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
@@ -113,25 +249,45 @@ export function StepFreeApp({ school }: { school: School }) {
       </header>
 
       <main className="mx-auto grid max-w-7xl items-start gap-5 px-5 pb-10 sm:px-8 lg:grid-cols-[380px_minmax(0,1fr)]">
-        <RoutePanel
-          school={school}
-          places={places}
-          fromId={fromId}
-          toId={toId}
-          onFromChange={setFromId}
-          onToChange={setToId}
-          onSwap={swap}
-          avoidStairs={avoidStairs}
-          onAvoidStairsChange={setAvoidStairs}
-          elevatorOut={elevatorOut}
-          onElevatorOutChange={setElevatorOut}
-          route={route}
-          onShowStairsRoute={() => setAvoidStairs(false)}
-          reports={activeReports}
-          onOpenReport={openReport}
-          onRemoveReport={removeReport}
-          storageBlocked={storageBlocked}
-        />
+        {editing ? (
+          <MapEditorPanel
+            school={school}
+            editMode={editMode}
+            onEditModeChange={handleEditModeChange}
+            selectedNode={selectedNode}
+            connectFromId={connectFromId}
+            connectError={connectError}
+            storageStatus={storageStatus}
+            onRename={handleRename}
+            onKindChange={handleKindChange}
+            onDeleteNode={handleDeleteNode}
+            onDeleteEdge={handleDeleteEdge}
+            onCancelConnect={() => setConnectFromId(null)}
+            onReset={handleReset}
+            onExport={handleExport}
+          />
+        ) : (
+          <RoutePanel
+            school={school}
+            places={places}
+            fromId={fromId}
+            toId={toId}
+            onFromChange={setFromId}
+            onToChange={setToId}
+            onSwap={swap}
+            avoidStairs={avoidStairs}
+            onAvoidStairsChange={setAvoidStairs}
+            elevatorOut={elevatorOut}
+            onElevatorOutChange={setElevatorOut}
+            route={route}
+            onShowStairsRoute={() => setAvoidStairs(false)}
+            reports={activeReports}
+            onOpenReport={openReport}
+            onRemoveReport={removeReport}
+            storageBlocked={reportsBlocked}
+          />
+        )}
+
         <SchoolMap
           school={school}
           activeFloor={activeFloor}
@@ -140,6 +296,14 @@ export function StepFreeApp({ school }: { school: School }) {
           fromId={fromId}
           toId={toId}
           reportNodeIds={activeReports.map((report) => report.nodeId)}
+          editing={editing}
+          editMode={editMode}
+          selectedNodeId={selectedNodeId}
+          connectFromId={connectFromId}
+          onToggleEdit={toggleEdit}
+          onMapClick={handleMapClick}
+          onNodeClick={handleNodeClick}
+          onNodeMove={handleNodeMove}
         />
       </main>
 

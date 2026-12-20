@@ -21,6 +21,7 @@ StepFree is a web app that plans step-free routes inside a school. You pick wher
 - **Step-free A\* routing across floors.** Stairs are skipped by default, and the route can cross between floors through the elevator.
 - **Elevator outage simulation.** The "Elevator A is out of service" toggle closes the elevator edge and re-runs the route. If no step-free route remains, the app says so and offers the stairs route instead.
 - **Issue reports.** Report a broken elevator, blocked ramp, closed entrance, or another problem. Reported places are avoided when routing, marked on the map, and stored in the browser.
+- **Map editor.** Add places, drag them, connect them, rename or delete them, and export the edited school as JSON. Edits are saved in the browser.
 - **Interactive, zoomable floor plan.** Zoom with the buttons or the mouse wheel, pan by dragging, switch floors, and see the route overlaid on the plan.
 - **Route steps and distance.** A numbered step list, total distance in meters, the number of floors, and badges for elevator or stairs use.
 - **Fictional demo school with seeded data.** The demo runs on Cedar Grove High School, a two-floor school defined in `seed/school.ts`.
@@ -79,6 +80,7 @@ CosmoHacks2026-StepFree/
 │   ├── layout.tsx
 │   └── page.tsx
 ├── components/
+│   ├── MapEditorPanel.tsx
 │   ├── ReportDialog.tsx
 │   ├── RoutePanel.tsx
 │   ├── SchoolMap.tsx
@@ -90,6 +92,7 @@ CosmoHacks2026-StepFree/
 │   └── SUBMISSION.md
 ├── lib/
 │   ├── graph.ts
+│   ├── map-edits.ts
 │   ├── reports.ts
 │   └── types.ts
 ├── public/
@@ -100,6 +103,7 @@ CosmoHacks2026-StepFree/
 │   └── school.ts
 ├── tests/
 │   ├── graph.test.ts
+│   ├── map-edits.test.ts
 │   └── reports.test.ts
 ├── LICENSE
 ├── README.md
@@ -113,3 +117,7 @@ CosmoHacks2026-StepFree/
 ## Demo data
 
 Cedar Grove High School is a fictional two-floor school. Its rooms, connections, and floor plans are made up for the demo and do not describe a real building. To try StepFree on another school, replace the seeded data in `seed/school.ts` with that school's places and connections.
+
+## Editing the map
+
+Click **Edit map** above the floor plan to open the editor. In Select mode you can drag places and edit their name, type, and connections in the panel. Add place mode drops a new place wherever you click, and Connect mode links two places (across floors only through the elevator or the stairs). Edits are saved in this browser, and Export JSON downloads the current school so it can replace the seed data.

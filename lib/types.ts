@@ -67,3 +67,5 @@ export interface RouteOptions {
   closedEdgeIds?: string[];
   closedNodeIds?: string[];
 }
+
+export type EditMode = "select" | "add" | "connect";

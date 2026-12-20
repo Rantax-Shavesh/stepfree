@@ -1,8 +1,8 @@
 "use client";
 
-import { Maximize2, Minus, Plus } from "lucide-react";
+import { Maximize2, Minus, Pencil, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { FloorLevel, NodeKind, RouteResult, School } from "@/lib/types";
+import type { EditMode, FloorLevel, NodeKind, RouteResult, School } from "@/lib/types";
 
 const FULL_VIEW = { x: 0, y: 0, w: 1200, h: 760 };
 const MIN_W = 320;
@@ -39,6 +39,14 @@ interface SchoolMapProps {
   fromId: string;
   toId: string;
   reportNodeIds: string[];
+  editing?: boolean;
+  editMode?: EditMode;
+  selectedNodeId?: string | null;
+  connectFromId?: string | null;
+  onToggleEdit?: () => void;
+  onMapClick?: (point: { x: number; y: number }) => void;
+  onNodeClick?: (nodeId: string) => void;
+  onNodeMove?: (nodeId: string, point: { x: number; y: number }) => void;
 }
 
 export function SchoolMap({
@@ -49,10 +57,32 @@ export function SchoolMap({
   fromId,
   toId,
   reportNodeIds,
+  editing = false,
+  editMode = "select",
+  selectedNodeId = null,
+  connectFromId = null,
+  onToggleEdit,
+  onMapClick,
+  onNodeClick,
+  onNodeMove,
 }: SchoolMapProps) {
   const [view, setView] = useState<View>(FULL_VIEW);
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const dragRef = useRef<{ pointerId: number; inverse: DOMMatrix; last: DOMPoint } | null>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    inverse: DOMMatrix;
+    last: DOMPoint;
+    startX: number;
+    startY: number;
+    moved: boolean;
+  } | null>(null);
+  const nodeDragRef = useRef<{
+    nodeId: string;
+    inverse: DOMMatrix;
+    startX: number;
+    startY: number;
+    moved: boolean;
+  } | null>(null);
 
   const floor = school.floors.find((item) => item.level === activeFloor) ?? school.floors[0];
 
@@ -122,13 +152,47 @@ export function SchoolMap({
       pointerId: event.pointerId,
       inverse,
       last: new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse),
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
+  function handleNodePointerDown(event: React.PointerEvent<SVGGElement>, nodeId: string) {
+    if (!editing) return;
+    event.stopPropagation();
+    const svg = svgRef.current;
+    const matrix = svg?.getScreenCTM();
+    if (!svg || !matrix) return;
+    nodeDragRef.current = {
+      nodeId,
+      inverse: matrix.inverse(),
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
+    };
+    svg.setPointerCapture(event.pointerId);
+  }
+
   function handlePointerMove(event: React.PointerEvent<SVGSVGElement>) {
+    const nodeDrag = nodeDragRef.current;
+    if (nodeDrag) {
+      if (Math.hypot(event.clientX - nodeDrag.startX, event.clientY - nodeDrag.startY) > 4) {
+        nodeDrag.moved = true;
+      }
+      if (nodeDrag.moved) {
+        const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(nodeDrag.inverse);
+        onNodeMove?.(nodeDrag.nodeId, { x: point.x, y: point.y });
+      }
+      return;
+    }
+
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
+    if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 4) {
+      drag.moved = true;
+    }
     const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(drag.inverse);
     const dx = point.x - drag.last.x;
     const dy = point.y - drag.last.y;
@@ -137,8 +201,22 @@ export function SchoolMap({
   }
 
   function handlePointerUp(event: React.PointerEvent<SVGSVGElement>) {
-    if (dragRef.current?.pointerId === event.pointerId) {
-      dragRef.current = null;
+    const nodeDrag = nodeDragRef.current;
+    if (nodeDrag) {
+      nodeDragRef.current = null;
+      if (!nodeDrag.moved) onNodeClick?.(nodeDrag.nodeId);
+      return;
+    }
+
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    if (!drag.moved && editing && editMode === "add") {
+      const matrix = event.currentTarget.getScreenCTM();
+      if (matrix) {
+        const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+        onMapClick?.({ x: point.x, y: point.y });
+      }
     }
   }
 
@@ -173,6 +251,21 @@ export function SchoolMap({
         </div>
 
         <div className="flex items-center gap-1">
+          {onToggleEdit ? (
+            <button
+              type="button"
+              onClick={onToggleEdit}
+              aria-pressed={editing}
+              className={`mr-1 flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                editing
+                  ? "border-ink bg-ink text-paper"
+                  : "border-line text-muted hover:border-ink/30 hover:text-ink"
+              }`}
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden />
+              <span className="hidden sm:inline">{editing ? "Done" : "Edit map"}</span>
+            </button>
+          ) : null}
           <button
             type="button"
             aria-label="Zoom out"
@@ -206,7 +299,11 @@ export function SchoolMap({
           viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
           role="img"
           aria-label={`${floor.name} floor plan of ${school.name}`}
-          className="block h-[420px] w-full cursor-grab touch-pan-y touch-pinch-zoom select-none active:cursor-grabbing sm:h-[520px] lg:h-[640px]"
+          className={`block h-[420px] w-full touch-pan-y touch-pinch-zoom select-none sm:h-[520px] lg:h-[640px] ${
+            editing && editMode === "add"
+              ? "cursor-crosshair"
+              : "cursor-grab active:cursor-grabbing"
+          }`}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -266,7 +363,26 @@ export function SchoolMap({
             const reported = reportNodeIds.includes(node.id);
             const labelAbove = node.kind === "stairs" || node.kind === "elevator";
             return (
-              <g key={node.id}>
+              <g
+                key={node.id}
+                data-node-id={node.id}
+                onPointerDown={(event) => handleNodePointerDown(event, node.id)}
+                style={{ cursor: editing ? "pointer" : undefined }}
+              >
+                {editing && selectedNodeId === node.id ? (
+                  <circle cx={node.x} cy={node.y} r={17} fill="none" stroke="#0B7A55" strokeWidth={2.5} />
+                ) : null}
+                {editing && connectFromId === node.id ? (
+                  <circle
+                    cx={node.x}
+                    cy={node.y}
+                    r={17}
+                    fill="none"
+                    stroke="#5B4B8A"
+                    strokeWidth={2.5}
+                    strokeDasharray="4 3"
+                  />
+                ) : null}
                 {isFrom || isTo ? (
                   <circle
                     cx={node.x}
@@ -290,6 +406,9 @@ export function SchoolMap({
                     strokeWidth={2}
                     strokeDasharray="3 2"
                   />
+                ) : null}
+                {editing ? (
+                  <circle cx={node.x} cy={node.y} r={16} fill="transparent" />
                 ) : null}
                 <circle
                   cx={node.x}
@@ -319,6 +438,18 @@ export function SchoolMap({
             );
           })}
         </svg>
+
+        {editing ? (
+          <div className="pointer-events-none absolute left-3 top-3 rounded-lg bg-ink/85 px-3 py-1.5 text-[11px] font-medium text-paper backdrop-blur">
+            {editMode === "add"
+              ? "Click anywhere on the plan to add a place"
+              : editMode === "connect"
+                ? connectFromId
+                  ? "Now click the second place"
+                  : "Click two places to connect them"
+                : "Click a place to edit it, drag to move it"}
+          </div>
+        ) : null}
 
         <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap gap-x-3 gap-y-1 rounded-xl border border-line bg-white/90 px-3 py-2 text-[11px] text-muted backdrop-blur">
           {legend.map((item) => (
