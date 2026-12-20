@@ -56,12 +56,73 @@ describe("findRoute", () => {
     expect(route!.path).toHaveLength(1);
   });
 
-  it("produces a direct route that is never longer than a detour", () => {
-    const direct = findRoute(cedarGrove, "f1-entrance", "f1-gym");
-    const detour = findRoute(cedarGrove, "f1-entrance", "f1-library");
-    expect(direct).not.toBeNull();
-    expect(detour).not.toBeNull();
-    expect(direct!.distance).toBeGreaterThan(0);
-    expect(detour!.distance).toBeGreaterThan(0);
+  it("prefers the elevator over stairs when both cross floors", () => {
+    const route = findRoute(cedarGrove, "f1-hall-b", "f2-elevator", { avoidStairs: false });
+    expect(route).not.toBeNull();
+    expect(route!.usesStairs).toBe(false);
+    expect(route!.distance).toBeLessThan(250);
+  });
+
+  it("matches an independent Dijkstra for every pair and option", () => {
+    const ids = cedarGrove.nodes.map((node) => node.id);
+    for (const from of ids) {
+      for (const to of ids) {
+        for (const avoidStairs of [true, false]) {
+          for (const closedEdgeIds of [[], elevatorEdgeIds]) {
+            const options = { avoidStairs, closedEdgeIds };
+            const expected = dijkstraDistance(from, to, options);
+            const route = findRoute(cedarGrove, from, to, options);
+            if (expected === null) {
+              expect(route, `${from} -> ${to}`).toBeNull();
+            } else {
+              expect(route, `${from} -> ${to}`).not.toBeNull();
+              expect(route!.distance).toBeCloseTo(expected, 6);
+            }
+          }
+        }
+      }
+    }
   });
 });
+
+/** Plain Dijkstra used to cross-check the A* implementation. */
+function dijkstraDistance(
+  fromId: string,
+  toId: string,
+  options: { avoidStairs: boolean; closedEdgeIds: string[] },
+): number | null {
+  const nodes = new Map(cedarGrove.nodes.map((node) => [node.id, node]));
+  const distance = new Map<string, number>([[fromId, 0]]);
+  const visited = new Set<string>();
+  const queue = [fromId];
+
+  while (queue.length > 0) {
+    queue.sort((a, b) => (distance.get(a) ?? Infinity) - (distance.get(b) ?? Infinity));
+    const current = queue.shift()!;
+    if (visited.has(current)) continue;
+    visited.add(current);
+    if (current === toId) return distance.get(current) ?? null;
+
+    for (const edge of cedarGrove.edges) {
+      if (options.closedEdgeIds.includes(edge.id)) continue;
+      if (options.avoidStairs && (!edge.accessible || edge.kind === "stairs")) continue;
+
+      let neighbor: string | null = null;
+      if (edge.from === current) neighbor = edge.to;
+      else if (edge.to === current) neighbor = edge.from;
+      if (!neighbor || visited.has(neighbor)) continue;
+
+      const a = nodes.get(current)!;
+      const b = nodes.get(neighbor)!;
+      const weight =
+        edge.distance ?? (a.floor !== b.floor ? 300 : Math.hypot(a.x - b.x, a.y - b.y));
+      const candidate = (distance.get(current) ?? Infinity) + weight;
+      if (candidate < (distance.get(neighbor) ?? Infinity)) {
+        distance.set(neighbor, candidate);
+        queue.push(neighbor);
+      }
+    }
+  }
+
+  return null;
+}

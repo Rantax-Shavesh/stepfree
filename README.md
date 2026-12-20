@@ -41,7 +41,7 @@ Stairs edges are marked `accessible: false`, so step-free mode drops them along 
 
 - The open set is a binary min-heap ordered by `f = g + h`.
 - `g` is the cost from the start node.
-- `h` is the straight-line distance to the destination on the same floor, plus a floor penalty for each floor difference.
+- `h` is the straight-line distance to the destination on the same floor, plus a small per-floor term for floor changes, so it never overestimates the real cost.
 - The search expands the cheapest node, stops when it pops the destination, and rebuilds the path from the came-from map.
 - The path is then turned into numbered steps: start, elevator or ramp cues, floor changes, and arrival.
 

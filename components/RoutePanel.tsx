@@ -144,7 +144,7 @@ export function RoutePanel({
         />
       </div>
 
-      <div className="mt-5 border-t border-line pt-4">
+      <div className="mt-5 border-t border-line pt-4" aria-live="polite">
         {route ? (
           <>
             <div className="flex flex-wrap gap-2">

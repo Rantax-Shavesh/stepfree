@@ -9,6 +9,8 @@ import type {
 } from "./types";
 
 const FLOOR_PENALTY = 300;
+/** Cheapest possible edge between two floors; the heuristic must never exceed it. */
+const MIN_CROSS_FLOOR_COST = 20;
 
 /** Small binary min-heap so routing stays dependency-free. */
 class MinHeap<T> {
@@ -60,7 +62,9 @@ class MinHeap<T> {
 }
 
 function heuristic(a: SchoolNode, b: SchoolNode): number {
-  const floorCost = Math.abs(a.floor - b.floor) * FLOOR_PENALTY;
+  // Admissible: a floor change costs at least MIN_CROSS_FLOOR_COST, and
+  // horizontal distance is only counted when both nodes share a floor.
+  const floorCost = Math.abs(a.floor - b.floor) * MIN_CROSS_FLOOR_COST;
   if (a.floor !== b.floor) return floorCost;
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
@@ -114,24 +118,18 @@ function describeRoute(path: SchoolNode[], distance: number): RouteResult {
   for (let i = 0; i < path.length - 1; i += 1) {
     const current = path[i];
     const next = path[i + 1];
+    const isLast = next.id === last.id;
 
     if (next.floor !== current.floor) {
       const direction = next.floor > current.floor ? "up" : "down";
       steps.push({ node: next, text: `Take ${current.label} ${direction} to Floor ${next.floor}` });
-      continue;
-    }
-
-    if (next.kind === "elevator" && current.kind !== "elevator") {
+    } else if (!isLast && next.kind === "elevator" && current.kind !== "elevator") {
       steps.push({ node: next, text: `Enter ${next.label}` });
-      continue;
-    }
-
-    if (next.kind === "ramp" && current.kind !== "ramp") {
+    } else if (!isLast && next.kind === "ramp" && current.kind !== "ramp") {
       steps.push({ node: next, text: `Follow the ramp` });
-      continue;
     }
 
-    if (next.id === last.id) {
+    if (isLast) {
       steps.push({ node: next, text: `Arrive at ${next.label}` });
     }
   }

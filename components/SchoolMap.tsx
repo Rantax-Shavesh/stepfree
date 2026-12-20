@@ -149,6 +149,7 @@ export function SchoolMap({
                 key={item.level}
                 type="button"
                 onClick={() => onFloorChange(item.level)}
+                aria-pressed={active}
                 className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
                   active
                     ? "bg-ink text-paper"

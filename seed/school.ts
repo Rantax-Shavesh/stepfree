@@ -81,5 +81,4 @@ export const cedarGrove: School = {
   ],
 };
 
-/** Nodes that can be picked as a start or destination in the demo. */
-export const placeKinds = ["room", "entrance", "exit", "restroom", "elevator", "stairs", "ramp"] as const;
+export default cedarGrove;
