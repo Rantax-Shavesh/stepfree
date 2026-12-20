@@ -36,6 +36,7 @@ interface SchoolMapProps {
   route: RouteResult | null;
   fromId: string;
   toId: string;
+  reportNodeIds: string[];
 }
 
 export function SchoolMap({
@@ -45,6 +46,7 @@ export function SchoolMap({
   route,
   fromId,
   toId,
+  reportNodeIds,
 }: SchoolMapProps) {
   const [view, setView] = useState<View>(FULL_VIEW);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -258,6 +260,7 @@ export function SchoolMap({
             const isHallway = node.kind === "hallway";
             const isFrom = node.id === fromId;
             const isTo = node.id === toId;
+            const reported = reportNodeIds.includes(node.id);
             const labelAbove = node.kind === "stairs" || node.kind === "elevator";
             return (
               <g key={node.id}>
@@ -271,6 +274,18 @@ export function SchoolMap({
                     strokeWidth={2}
                     strokeDasharray={isFrom ? "4 3" : undefined}
                     opacity={0.85}
+                  />
+                ) : null}
+                {reported ? (
+                  <circle
+                    cx={node.x}
+                    cy={node.y}
+                    r={14}
+                    fill="#C4531D"
+                    fillOpacity={0.12}
+                    stroke="#C4531D"
+                    strokeWidth={2}
+                    strokeDasharray="3 2"
                   />
                 ) : null}
                 <circle
@@ -312,6 +327,10 @@ export function SchoolMap({
               {item.label}
             </span>
           ))}
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-dashed border-hazard" />
+            Reported
+          </span>
         </div>
       </div>
     </section>

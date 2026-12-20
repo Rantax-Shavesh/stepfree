@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowDownUp, TriangleAlert } from "lucide-react";
+import { ArrowDownUp, Plus, TriangleAlert, X } from "lucide-react";
+import { reportKindLabels, type SchoolReport } from "@/lib/reports";
 import type { RouteResult, School, SchoolNode } from "@/lib/types";
 
 interface RoutePanelProps {
@@ -17,6 +18,9 @@ interface RoutePanelProps {
   onElevatorOutChange: (value: boolean) => void;
   route: RouteResult | null;
   onShowStairsRoute: () => void;
+  reports: SchoolReport[];
+  onOpenReport: () => void;
+  onRemoveReport: (id: string) => void;
 }
 
 function Toggle({
@@ -64,6 +68,9 @@ export function RoutePanel({
   onElevatorOutChange,
   route,
   onShowStairsRoute,
+  reports,
+  onOpenReport,
+  onRemoveReport,
 }: RoutePanelProps) {
   const grouped = school.floors.map((floor) => ({
     floor,
@@ -71,6 +78,8 @@ export function RoutePanel({
       .filter((place) => place.floor === floor.level)
       .sort((a, b) => a.label.localeCompare(b.label)),
   }));
+
+  const placeLabel = new Map(places.map((place) => [place.id, place.label]));
 
   const selectClass =
     "w-full rounded-xl border border-line bg-card px-3 py-2.5 text-sm font-medium text-ink outline-none transition focus:border-route focus:ring-2 focus:ring-route/20";
@@ -184,7 +193,7 @@ export function RoutePanel({
               No step-free route right now
             </p>
             <p className="mt-1 text-sm text-muted">
-              Elevator A may be out of service. You can still see the shortest walking route.
+              A reported issue or an elevator outage may be blocking the only accessible path. You can still see the shortest walking route.
             </p>
             <button
               type="button"
@@ -195,6 +204,53 @@ export function RoutePanel({
             </button>
           </div>
         )}
+      </div>
+
+      <div className="mt-5 border-t border-line pt-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-medium">Reported issues</p>
+            <p className="text-xs text-muted">
+              {reports.length === 0
+                ? "Nothing reported. All paths are open."
+                : `${reports.length} active - these places are avoided in routes.`}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenReport}
+            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-muted transition hover:border-ink/30 hover:text-ink"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+            Report
+          </button>
+        </div>
+
+        {reports.length > 0 ? (
+          <ul className="mt-3 space-y-2">
+            {reports.map((report) => (
+              <li
+                key={report.id}
+                className="flex items-start justify-between gap-2 rounded-xl bg-paper px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-medium">
+                    {reportKindLabels[report.kind]} - {placeLabel.get(report.nodeId) ?? report.nodeId}
+                  </p>
+                  {report.note ? <p className="truncate text-xs text-muted">{report.note}</p> : null}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onRemoveReport(report.id)}
+                  aria-label={`Remove report for ${placeLabel.get(report.nodeId) ?? report.nodeId}`}
+                  className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-muted transition hover:bg-card hover:text-ink"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
     </section>
   );

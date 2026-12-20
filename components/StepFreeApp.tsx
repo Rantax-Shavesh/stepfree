@@ -3,7 +3,9 @@
 import { Accessibility } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { findRoute } from "@/lib/graph";
+import { loadReports, saveReports, type SchoolReport } from "@/lib/reports";
 import type { FloorLevel, School } from "@/lib/types";
+import { ReportDialog } from "./ReportDialog";
 import { RoutePanel } from "./RoutePanel";
 import { SchoolMap } from "./SchoolMap";
 
@@ -18,14 +20,27 @@ export function StepFreeApp({ school }: { school: School }) {
   const [avoidStairs, setAvoidStairs] = useState(true);
   const [elevatorOut, setElevatorOut] = useState(false);
   const [activeFloor, setActiveFloor] = useState<FloorLevel>(1);
+  const [reports, setReports] = useState<SchoolReport[] | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
+
+  useEffect(() => {
+    setReports(loadReports());
+  }, []);
+
+  useEffect(() => {
+    if (reports) saveReports(reports);
+  }, [reports]);
+
+  const activeReports = useMemo(() => reports ?? [], [reports]);
 
   const route = useMemo(
     () =>
       findRoute(school, fromId, toId, {
         avoidStairs,
         closedEdgeIds: elevatorOut ? ["e-elevator-1-2"] : [],
+        closedNodeIds: activeReports.map((report) => report.nodeId),
       }),
-    [school, fromId, toId, avoidStairs, elevatorOut],
+    [school, fromId, toId, avoidStairs, elevatorOut, activeReports],
   );
 
   useEffect(() => {
@@ -36,6 +51,14 @@ export function StepFreeApp({ school }: { school: School }) {
   function swap() {
     setFromId(toId);
     setToId(fromId);
+  }
+
+  function addReport(report: SchoolReport) {
+    setReports((current) => [...(current ?? []), report]);
+  }
+
+  function removeReport(id: string) {
+    setReports((current) => (current ?? []).filter((report) => report.id !== id));
   }
 
   return (
@@ -70,6 +93,9 @@ export function StepFreeApp({ school }: { school: School }) {
           onElevatorOutChange={setElevatorOut}
           route={route}
           onShowStairsRoute={() => setAvoidStairs(false)}
+          reports={activeReports}
+          onOpenReport={() => setReportOpen(true)}
+          onRemoveReport={removeReport}
         />
         <SchoolMap
           school={school}
@@ -78,12 +104,21 @@ export function StepFreeApp({ school }: { school: School }) {
           route={route}
           fromId={fromId}
           toId={toId}
+          reportNodeIds={activeReports.map((report) => report.nodeId)}
         />
       </main>
 
       <footer className="mx-auto max-w-7xl px-5 pb-8 text-xs text-muted sm:px-8">
         Built for Cosmo Hacks 2026. Cedar Grove High School is a fictional demo school.
       </footer>
+
+      <ReportDialog
+        open={reportOpen}
+        places={places}
+        defaultPlaceId={toId}
+        onClose={() => setReportOpen(false)}
+        onAdd={addReport}
+      />
     </div>
   );
 }

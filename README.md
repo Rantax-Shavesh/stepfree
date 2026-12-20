@@ -20,6 +20,7 @@ StepFree is a web app that plans step-free routes inside a school. You pick wher
 
 - **Step-free A\* routing across floors.** Stairs are skipped by default, and the route can cross between floors through the elevator.
 - **Elevator outage simulation.** The "Elevator A is out of service" toggle closes the elevator edge and re-runs the route. If no step-free route remains, the app says so and offers the stairs route instead.
+- **Issue reports.** Report a broken elevator, blocked ramp, closed entrance, or another problem. Reported places are avoided when routing, marked on the map, and stored in the browser.
 - **Interactive, zoomable floor plan.** Zoom with the buttons or the mouse wheel, pan by dragging, switch floors, and see the route overlaid on the plan.
 - **Route steps and distance.** A numbered step list, total distance in meters, the number of floors, and badges for elevator or stairs use.
 - **Fictional demo school with seeded data.** The demo runs on Cedar Grove High School, a two-floor school defined in `seed/school.ts`.
@@ -78,6 +79,7 @@ CosmoHacks2026-StepFree/
 │   ├── layout.tsx
 │   └── page.tsx
 ├── components/
+│   ├── ReportDialog.tsx
 │   ├── RoutePanel.tsx
 │   ├── SchoolMap.tsx
 │   └── StepFreeApp.tsx
@@ -88,6 +90,7 @@ CosmoHacks2026-StepFree/
 │   └── SUBMISSION.md
 ├── lib/
 │   ├── graph.ts
+│   ├── reports.ts
 │   └── types.ts
 ├── public/
 │   └── floors/
@@ -96,7 +99,8 @@ CosmoHacks2026-StepFree/
 ├── seed/
 │   └── school.ts
 ├── tests/
-│   └── graph.test.ts
+│   ├── graph.test.ts
+│   └── reports.test.ts
 ├── LICENSE
 ├── README.md
 ├── next.config.mjs
