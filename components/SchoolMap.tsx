@@ -7,6 +7,7 @@ import type { EditMode, FloorLevel, NodeKind, RouteResult, School, SchoolNode } 
 const FULL_VIEW = { x: 0, y: 0, w: 1200, h: 760 };
 const MIN_W = 320;
 const MAX_W = 1300;
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 type View = typeof FULL_VIEW;
 
@@ -336,7 +337,7 @@ export function SchoolMap({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
         >
-          <image href={floor.plan} x={0} y={0} width={1200} height={760} />
+          <image href={`${BASE_PATH}${floor.plan}`} x={0} y={0} width={1200} height={760} />
 
           {edgesOnFloor.map((edge) => {
             const from = nodeById.get(edge.from);
