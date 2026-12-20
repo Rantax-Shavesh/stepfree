@@ -185,6 +185,22 @@ export function removeConnection(school: School, edgeId: string): School {
   return { ...school, edges: school.edges.filter((edge) => edge.id !== edgeId) };
 }
 
+/** Sensible default start and destination for whatever school data is loaded. */
+export function defaultRouteEnds(school: School): { fromId: string; toId: string } {
+  const places = school.nodes.filter((node) => node.kind !== "hallway");
+  const firstFloor = school.floors[0]?.level ?? 1;
+  const from =
+    places.find((place) => place.floor === firstFloor && place.kind === "room") ??
+    places[0] ??
+    school.nodes[0];
+  if (!from) return { fromId: "", toId: "" };
+  const to =
+    places.find((place) => place.floor !== from.floor && place.kind === "room") ??
+    places.find((place) => place.id !== from.id) ??
+    from;
+  return { fromId: from.id, toId: to.id };
+}
+
 /** Browser-only: download the edited school as JSON. */
 export function downloadSchool(school: School): void {
   if (typeof document === "undefined") return;

@@ -2,7 +2,7 @@
 
 import { Maximize2, Minus, Pencil, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { EditMode, FloorLevel, NodeKind, RouteResult, School } from "@/lib/types";
+import type { EditMode, FloorLevel, NodeKind, RouteResult, School, SchoolNode } from "@/lib/types";
 
 const FULL_VIEW = { x: 0, y: 0, w: 1200, h: 760 };
 const MIN_W = 320;
@@ -47,6 +47,7 @@ interface SchoolMapProps {
   onMapClick?: (point: { x: number; y: number }) => void;
   onNodeClick?: (nodeId: string) => void;
   onNodeMove?: (nodeId: string, point: { x: number; y: number }) => void;
+  onBackgroundClick?: () => void;
 }
 
 export function SchoolMap({
@@ -65,6 +66,7 @@ export function SchoolMap({
   onMapClick,
   onNodeClick,
   onNodeMove,
+  onBackgroundClick,
 }: SchoolMapProps) {
   const [view, setView] = useState<View>(FULL_VIEW);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -160,7 +162,7 @@ export function SchoolMap({
   }
 
   function handleNodePointerDown(event: React.PointerEvent<SVGGElement>, nodeId: string) {
-    if (!editing) return;
+    if (!editing || editMode === "add") return;
     event.stopPropagation();
     const svg = svgRef.current;
     const matrix = svg?.getScreenCTM();
@@ -173,6 +175,26 @@ export function SchoolMap({
       moved: false,
     };
     svg.setPointerCapture(event.pointerId);
+  }
+
+  function handleNodeKeyDown(event: React.KeyboardEvent<SVGGElement>, node: SchoolNode) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onNodeClick?.(node.id);
+      return;
+    }
+    const step = 8;
+    const moves: Record<string, { x: number; y: number }> = {
+      ArrowUp: { x: node.x, y: node.y - step },
+      ArrowDown: { x: node.x, y: node.y + step },
+      ArrowLeft: { x: node.x - step, y: node.y },
+      ArrowRight: { x: node.x + step, y: node.y },
+    };
+    const move = moves[event.key];
+    if (move) {
+      event.preventDefault();
+      onNodeMove?.(node.id, move);
+    }
   }
 
   function handlePointerMove(event: React.PointerEvent<SVGSVGElement>) {
@@ -211,12 +233,15 @@ export function SchoolMap({
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
-    if (!drag.moved && editing && editMode === "add") {
+    if (drag.moved || !editing) return;
+    if (editMode === "add") {
       const matrix = event.currentTarget.getScreenCTM();
       if (matrix) {
         const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
         onMapClick?.({ x: point.x, y: point.y });
       }
+    } else if (editMode === "select") {
+      onBackgroundClick?.();
     }
   }
 
@@ -297,9 +322,11 @@ export function SchoolMap({
         <svg
           ref={svgRef}
           viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
-          role="img"
+          role={editing ? "group" : "img"}
           aria-label={`${floor.name} floor plan of ${school.name}`}
-          className={`block h-[420px] w-full touch-pan-y touch-pinch-zoom select-none sm:h-[520px] lg:h-[640px] ${
+          className={`block h-[420px] w-full select-none sm:h-[520px] lg:h-[640px] ${
+            editing ? "touch-none" : "touch-pan-y touch-pinch-zoom"
+          } ${
             editing && editMode === "add"
               ? "cursor-crosshair"
               : "cursor-grab active:cursor-grabbing"
@@ -366,7 +393,11 @@ export function SchoolMap({
               <g
                 key={node.id}
                 data-node-id={node.id}
+                role={editing ? "button" : undefined}
+                tabIndex={editing ? 0 : undefined}
+                aria-label={editing ? `${node.label}, floor ${node.floor}` : undefined}
                 onPointerDown={(event) => handleNodePointerDown(event, node.id)}
+                onKeyDown={editing ? (event) => handleNodeKeyDown(event, node) : undefined}
                 style={{ cursor: editing ? "pointer" : undefined }}
               >
                 {editing && selectedNodeId === node.id ? (

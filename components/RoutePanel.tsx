@@ -100,6 +100,9 @@ export function RoutePanel({
             From
           </label>
           <select id="from" className={selectClass} value={fromId} onChange={(event) => onFromChange(event.target.value)}>
+            <option value="" disabled>
+              Choose a place
+            </option>
             {grouped.map(({ floor, places: floorPlaces }) => (
               <optgroup key={floor.level} label={floor.name}>
                 {floorPlaces.map((place) => (
@@ -128,6 +131,9 @@ export function RoutePanel({
             To
           </label>
           <select id="to" className={selectClass} value={toId} onChange={(event) => onToChange(event.target.value)}>
+            <option value="" disabled>
+              Choose a place
+            </option>
             {grouped.map(({ floor, places: floorPlaces }) => (
               <optgroup key={floor.level} label={floor.name}>
                 {floorPlaces.map((place) => (

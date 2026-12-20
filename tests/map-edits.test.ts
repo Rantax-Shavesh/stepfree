@@ -1,13 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addPlace,
   connectPlaces,
   createPlace,
+  defaultRouteEnds,
   isSchool,
+  loadSchool,
   movePlace,
   removeConnection,
   removePlace,
+  resetSchool,
+  saveSchool,
   updatePlace,
+  SCHOOL_STORAGE_KEY,
 } from "../lib/map-edits";
 import { cedarGrove } from "../seed/school";
 
@@ -115,5 +120,75 @@ describe("removeConnection", () => {
     const next = removeConnection(cedarGrove, "e-elevator-1-2");
     expect(next.edges.some((edge) => edge.id === "e-elevator-1-2")).toBe(false);
     expect(next.edges).toHaveLength(cedarGrove.edges.length - 1);
+  });
+});
+
+function mockStorage() {
+  const store = new Map<string, string>();
+  const localStorage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      store.set(key, value);
+    },
+    removeItem: (key: string) => {
+      store.delete(key);
+    },
+  };
+  vi.stubGlobal("window", { localStorage });
+  return { store };
+}
+
+describe("defaultRouteEnds", () => {
+  it("returns empty ids for a school with no nodes", () => {
+    expect(defaultRouteEnds({ ...cedarGrove, nodes: [], edges: [] })).toEqual({
+      fromId: "",
+      toId: "",
+    });
+  });
+
+  it("picks a room on the first floor and a room on another floor", () => {
+    const ends = defaultRouteEnds(cedarGrove);
+    const from = cedarGrove.nodes.find((node) => node.id === ends.fromId);
+    const to = cedarGrove.nodes.find((node) => node.id === ends.toId);
+    expect(from?.floor).toBe(1);
+    expect(to?.floor).toBe(2);
+    expect(ends.fromId).not.toBe(ends.toId);
+  });
+});
+
+describe("school storage", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("round-trips, falls back and resets", () => {
+    const { store } = mockStorage();
+    const fallback = { ...cedarGrove, name: "Fallback School" };
+    expect(loadSchool(fallback)).toEqual(fallback);
+    expect(saveSchool(cedarGrove)).toBe(true);
+    expect(loadSchool(fallback)).toEqual(cedarGrove);
+    resetSchool();
+    expect(store.has(SCHOOL_STORAGE_KEY)).toBe(false);
+    expect(loadSchool(fallback)).toEqual(fallback);
+  });
+
+  it("ignores invalid stored data", () => {
+    const { store } = mockStorage();
+    store.set(SCHOOL_STORAGE_KEY, "{oops");
+    expect(loadSchool(cedarGrove)).toEqual(cedarGrove);
+    store.set(SCHOOL_STORAGE_KEY, JSON.stringify({ id: "x" }));
+    expect(loadSchool(cedarGrove)).toEqual(cedarGrove);
+  });
+
+  it("reports failure when storage throws", () => {
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: () => null,
+        setItem: () => {
+          throw new Error("quota");
+        },
+      },
+    });
+    expect(saveSchool(cedarGrove)).toBe(false);
   });
 });

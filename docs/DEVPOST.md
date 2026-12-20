@@ -14,7 +14,7 @@ Schools are full of stairs. A student on crutches, a wheelchair user, or a visit
 
 ## What it does
 
-StepFree plans step-free routes inside a school. Pick a start and a destination, and it draws the route on an interactive floor plan, lists turn-by-turn steps, shows the distance, and handles floor changes through the elevator. A toggle simulates the elevator being out of service, and the app says honestly when no step-free route exists - with an option to see the stairs route instead.
+StepFree plans step-free routes inside a school. Pick a start and a destination, and it draws the route on an interactive floor plan, lists turn-by-turn steps, shows the distance, and handles floor changes through the elevator. A toggle simulates the elevator being out of service, and the app says honestly when no step-free route exists - with an option to see the stairs route instead. Schools can also edit the map: add or move places, connect them, and report issues like a blocked ramp, all saved in the browser.
 
 ## How we built it
 

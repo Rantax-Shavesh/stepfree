@@ -1,12 +1,13 @@
 "use client";
 
 import { Accessibility } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { findRoute } from "@/lib/graph";
 import {
   addPlace,
   connectPlaces,
   createPlace,
+  defaultRouteEnds,
   downloadSchool,
   loadSchool,
   movePlace,
@@ -15,6 +16,7 @@ import {
   resetSchool,
   saveSchool,
   updatePlace,
+  SCHOOL_STORAGE_KEY,
 } from "@/lib/map-edits";
 import { loadReports, REPORTS_STORAGE_KEY, saveReports, type SchoolReport } from "@/lib/reports";
 import type { EditMode, FloorLevel, NodeKind, School } from "@/lib/types";
@@ -23,31 +25,19 @@ import { ReportDialog } from "./ReportDialog";
 import { RoutePanel } from "./RoutePanel";
 import { SchoolMap } from "./SchoolMap";
 
-/** Pick a sensible demo pair from whatever school data is loaded. */
-function deriveDefaults(school: School): { fromId: string; toId: string } {
-  const places = school.nodes.filter((node) => node.kind !== "hallway");
-  const firstFloor = school.floors[0]?.level ?? 1;
-  const from =
-    places.find((place) => place.floor === firstFloor && place.kind === "room") ??
-    places[0] ??
-    school.nodes[0];
-  const to =
-    places.find((place) => place.floor !== from.floor && place.kind === "room") ??
-    places.find((place) => place.id !== from.id) ??
-    from;
-  return { fromId: from.id, toId: to.id };
-}
-
 export function StepFreeApp({ school: initialSchool }: { school: School }) {
   const [school, setSchool] = useState<School>(initialSchool);
   const [schoolLoaded, setSchoolLoaded] = useState(false);
   const [storageStatus, setStorageStatus] = useState<"saved" | "blocked">("saved");
+  const skipNextSave = useRef(false);
 
-  const [fromId, setFromId] = useState(() => deriveDefaults(initialSchool).fromId);
-  const [toId, setToId] = useState(() => deriveDefaults(initialSchool).toId);
+  const [fromId, setFromId] = useState(() => defaultRouteEnds(initialSchool).fromId);
+  const [toId, setToId] = useState(() => defaultRouteEnds(initialSchool).toId);
   const [avoidStairs, setAvoidStairs] = useState(true);
   const [elevatorOut, setElevatorOut] = useState(false);
-  const [activeFloor, setActiveFloor] = useState<FloorLevel>(1);
+  const [activeFloor, setActiveFloor] = useState<FloorLevel>(
+    () => initialSchool.nodes.find((node) => node.id === defaultRouteEnds(initialSchool).fromId)?.floor ?? 1,
+  );
 
   const [reports, setReports] = useState<SchoolReport[] | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
@@ -63,8 +53,8 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
     () => school.nodes.filter((node) => node.kind !== "hallway"),
     [school],
   );
-  const elevatorEdgeId = useMemo(
-    () => school.edges.find((edge) => edge.kind === "elevator")?.id,
+  const elevatorEdgeIds = useMemo(
+    () => school.edges.filter((edge) => edge.kind === "elevator").map((edge) => edge.id),
     [school],
   );
   const selectedNode = useMemo(
@@ -76,14 +66,20 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
   useEffect(() => {
     const stored = loadSchool(initialSchool);
     setSchool(stored);
-    const next = deriveDefaults(stored);
-    setFromId(next.fromId);
-    setToId(next.toId);
+    const ends = defaultRouteEnds(stored);
+    setFromId(ends.fromId);
+    setToId(ends.toId);
+    const first = stored.nodes.find((node) => node.id === ends.fromId);
+    if (first) setActiveFloor(first.floor);
     setSchoolLoaded(true);
   }, [initialSchool]);
 
   useEffect(() => {
     if (!schoolLoaded) return;
+    if (skipNextSave.current) {
+      skipNextSave.current = false;
+      return;
+    }
     setStorageStatus(saveSchool(school) ? "saved" : "blocked");
   }, [school, schoolLoaded]);
 
@@ -97,13 +93,31 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
     setReportsBlocked(!saveReports(reports));
   }, [reports]);
 
+  // Drop reports that point at places that no longer exist (deleted or reset).
+  useEffect(() => {
+    const valid = new Set(school.nodes.map((node) => node.id));
+    setReports((current) => {
+      if (!current) return current;
+      const next = current.filter((report) => valid.has(report.nodeId));
+      return next.length === current.length ? current : next;
+    });
+  }, [school]);
+
+  // Keep open tabs in sync.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key === REPORTS_STORAGE_KEY || event.key === null) setReports(loadReports());
+      if (event.key === SCHOOL_STORAGE_KEY || event.key === null) {
+        const stored = loadSchool(initialSchool);
+        setSchool(stored);
+        const ends = defaultRouteEnds(stored);
+        setFromId(ends.fromId);
+        setToId(ends.toId);
+      }
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, []);
+  }, [initialSchool]);
 
   const activeReports = useMemo(() => reports ?? [], [reports]);
 
@@ -111,16 +125,11 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
     () =>
       findRoute(school, fromId, toId, {
         avoidStairs,
-        closedEdgeIds: elevatorOut && elevatorEdgeId ? [elevatorEdgeId] : [],
+        closedEdgeIds: elevatorOut ? elevatorEdgeIds : [],
         closedNodeIds: activeReports.map((report) => report.nodeId),
       }),
-    [school, fromId, toId, avoidStairs, elevatorOut, elevatorEdgeId, activeReports],
+    [school, fromId, toId, avoidStairs, elevatorOut, elevatorEdgeIds, activeReports],
   );
-
-  useEffect(() => {
-    const from = school.nodes.find((node) => node.id === fromId);
-    if (from) setActiveFloor(from.floor);
-  }, [fromId, school]);
 
   const swap = useCallback(() => {
     setFromId(toId);
@@ -129,6 +138,12 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
 
   const openReport = useCallback(() => setReportOpen(true), []);
   const closeReport = useCallback(() => setReportOpen(false), []);
+
+  function handleFromChange(id: string) {
+    setFromId(id);
+    const node = school.nodes.find((place) => place.id === id);
+    if (node) setActiveFloor(node.floor);
+  }
 
   function addReport(report: SchoolReport) {
     setReports((current) => [...(current ?? []), report]);
@@ -188,7 +203,26 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
   }
 
   function handleKindChange(id: string, kind: NodeKind) {
-    setSchool((current) => updatePlace(current, id, { kind }));
+    let next = updatePlace(school, id, { kind });
+    const node = next.nodes.find((place) => place.id === id);
+    if (node && node.kind !== "elevator" && node.kind !== "stairs") {
+      // A place that is no longer an elevator or stairwell cannot bridge floors.
+      next = {
+        ...next,
+        edges: next.edges.filter((edge) => {
+          if (edge.from !== id && edge.to !== id) return true;
+          const otherId = edge.from === id ? edge.to : edge.from;
+          const other = next.nodes.find((place) => place.id === otherId);
+          return !other || other.floor === node.floor;
+        }),
+      };
+    }
+    setSchool(next);
+    if ((fromId === id || toId === id) && node?.kind === "hallway") {
+      const ends = defaultRouteEnds(next);
+      setFromId(ends.fromId);
+      setToId(ends.toId);
+    }
   }
 
   function handleDeleteNode(id: string) {
@@ -196,13 +230,10 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
     setSchool(next);
     setSelectedNodeId(null);
     setConnectFromId((current) => (current === id ? null : current));
-    setReports((current) =>
-      current ? current.filter((report) => report.nodeId !== id) : current,
-    );
     if (fromId === id || toId === id) {
-      const nextDefaults = deriveDefaults(next);
-      setFromId(nextDefaults.fromId);
-      setToId(nextDefaults.toId);
+      const ends = defaultRouteEnds(next);
+      setFromId(ends.fromId);
+      setToId(ends.toId);
     }
   }
 
@@ -217,14 +248,15 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
   }
 
   function handleReset() {
+    skipNextSave.current = school !== initialSchool;
     setSchool(initialSchool);
     resetSchool();
     setSelectedNodeId(null);
     setConnectFromId(null);
     setConnectError(null);
-    const next = deriveDefaults(initialSchool);
-    setFromId(next.fromId);
-    setToId(next.toId);
+    const ends = defaultRouteEnds(initialSchool);
+    setFromId(ends.fromId);
+    setToId(ends.toId);
   }
 
   function handleExport() {
@@ -272,7 +304,7 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
             places={places}
             fromId={fromId}
             toId={toId}
-            onFromChange={setFromId}
+            onFromChange={handleFromChange}
             onToChange={setToId}
             onSwap={swap}
             avoidStairs={avoidStairs}
@@ -302,6 +334,7 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
           connectFromId={connectFromId}
           onToggleEdit={toggleEdit}
           onMapClick={handleMapClick}
+          onBackgroundClick={() => setSelectedNodeId(null)}
           onNodeClick={handleNodeClick}
           onNodeMove={handleNodeMove}
         />

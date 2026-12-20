@@ -104,7 +104,10 @@ export function MapEditorPanel({
       <p className="mt-2 text-xs text-muted">{activeMode.hint}</p>
 
       {editMode === "connect" && connectFromId ? (
-        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-lift/10 px-3 py-2">
+        <div
+          aria-live="polite"
+          className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-lift/10 px-3 py-2"
+        >
           <p className="text-xs font-medium text-lift">
             Connecting from {nodeById.get(connectFromId)?.label ?? connectFromId} - click the second
             place.
@@ -121,7 +124,10 @@ export function MapEditorPanel({
       ) : null}
 
       {connectError ? (
-        <p className="mt-3 rounded-xl border border-hazard/30 bg-hazard/5 px-3 py-2 text-xs font-medium text-hazardText">
+        <p
+          role="alert"
+          className="mt-3 rounded-xl border border-hazard/30 bg-hazard/5 px-3 py-2 text-xs font-medium text-hazardText"
+        >
           {connectError}
         </p>
       ) : null}
