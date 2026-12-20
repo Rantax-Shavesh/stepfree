@@ -1,5 +1,7 @@
 # Devpost submission copy
 
+Links: live demo https://rantax-shavesh.github.io/stepfree/ · code https://github.com/Rantax-Shavesh/stepfree
+
 ## Title
 
 StepFree

@@ -2,6 +2,8 @@
 
 Accessible routes inside your school.
 
+Live demo: https://rantax-shavesh.github.io/stepfree/ · Repository: https://github.com/Rantax-Shavesh/stepfree
+
 ## The problem
 
 Schools are built around stairs. Students on crutches or in wheelchairs, visitors, and staff who cannot take stairs have no reliable way to find a step-free path through the building. A floor plan shows rooms, not routes, and a single elevator outage can turn a normal trip into a dead end.
