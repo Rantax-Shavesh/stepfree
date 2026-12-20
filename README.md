@@ -71,9 +71,10 @@ npm run build  # production build
 ## Project structure
 
 ```
-stepfree/
+CosmoHacks2026-StepFree/
 ├── app/
 │   ├── globals.css
+│   ├── icon.svg
 │   ├── layout.tsx
 │   └── page.tsx
 ├── components/
@@ -82,14 +83,21 @@ stepfree/
 │   └── StepFreeApp.tsx
 ├── docs/
 │   ├── AI_USAGE.md
+│   ├── DEMO_SCRIPT.md
+│   ├── DEVPOST.md
 │   └── SUBMISSION.md
 ├── lib/
 │   ├── graph.ts
 │   └── types.ts
+├── public/
+│   └── floors/
+│       ├── floor-1.svg
+│       └── floor-2.svg
 ├── seed/
 │   └── school.ts
 ├── tests/
 │   └── graph.test.ts
+├── LICENSE
 ├── README.md
 ├── next.config.mjs
 ├── package.json

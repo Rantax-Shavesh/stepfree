@@ -235,7 +235,7 @@ export function SchoolMap({
                 points={routePoints}
                 fill="none"
                 stroke="#FFFFFF"
-                strokeWidth={12}
+                strokeWidth={14}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 opacity={0.9}
@@ -245,7 +245,7 @@ export function SchoolMap({
                 points={routePoints}
                 fill="none"
                 stroke="#0B7A55"
-                strokeWidth={6}
+                strokeWidth={7}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 className="route-line"
@@ -264,7 +264,7 @@ export function SchoolMap({
                   <circle
                     cx={node.x}
                     cy={node.y}
-                    r={13}
+                    r={15}
                     fill="none"
                     stroke={isFrom ? "#0B7A55" : "#13251E"}
                     strokeWidth={2}
@@ -275,21 +275,21 @@ export function SchoolMap({
                 <circle
                   cx={node.x}
                   cy={node.y}
-                  r={isHallway ? 3.5 : 6.5}
+                  r={isHallway ? 4 : 7.5}
                   fill={kindColor[node.kind]}
                   stroke={isHallway ? "none" : "#FFFFFF"}
-                  strokeWidth={isHallway ? 0 : 2}
+                  strokeWidth={isHallway ? 0 : 2.5}
                 />
                 {!isHallway ? (
                   <text
                     x={node.x}
-                    y={labelAbove ? node.y - 14 : node.y + 21}
+                    y={labelAbove ? node.y - 16 : node.y + 23}
                     textAnchor="middle"
-                    fontSize={12}
+                    fontSize={15}
                     fontWeight={500}
                     fill="#13251E"
                     stroke="#FFFFFF"
-                    strokeWidth={3}
+                    strokeWidth={4}
                     paintOrder="stroke"
                     strokeLinejoin="round"
                   >

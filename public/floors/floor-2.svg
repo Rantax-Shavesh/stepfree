@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760">
+  <rect width="1200" height="760" fill="#FFFFFF"/>
+
+  <!-- Corridor -->
+  <path d="M40 330H340V230H480V330H1160V430H40Z" fill="#F7F9F6"/>
+
+  <!-- Special rooms -->
+  <rect x="480" y="230" width="120" height="100" fill="#EEEFEA"/>
+  <rect x="600" y="230" width="120" height="100" fill="#F1EDF8"/>
+  <rect x="400" y="430" width="100" height="150" fill="#F3EFE6"/>
+
+  <!-- Outer walls -->
+  <rect x="40" y="40" width="1120" height="680" fill="none" stroke="#13251E" stroke-width="6"/>
+
+  <!-- Inner walls -->
+  <g fill="none" stroke="#13251E" stroke-width="3" stroke-linecap="square">
+    <path d="M340 40V330M560 40V230M900 40V330M480 230V330M600 230V330M720 230V330"/>
+    <path d="M340 230H400M440 230H720"/>
+    <path d="M40 330H160M200 330H340M480 330H520M560 330H640M680 330H780M820 330H980M1020 330H1160"/>
+    <path d="M40 430H120M160 430H280M320 430H430M470 430H560M600 430H880M920 430H1160"/>
+    <path d="M260 430V580M400 430V580M500 430V580M700 430V720M380 580V720"/>
+    <path d="M40 580H300M340 580H600M640 580H700"/>
+  </g>
+
+  <!-- Doors -->
+  <g fill="none" stroke="#13251E" stroke-width="1.5">
+    <path d="M160 330v-40A40 40 0 0 1 200 330"/>
+    <path d="M400 230v-40A40 40 0 0 1 440 230"/>
+    <path d="M520 330v-40A40 40 0 0 1 560 330"/>
+    <path d="M780 330v-40A40 40 0 0 1 820 330"/>
+    <path d="M980 330v-40A40 40 0 0 1 1020 330"/>
+    <path d="M120 430v40A40 40 0 0 0 160 430"/>
+    <path d="M280 430v40A40 40 0 0 0 320 430"/>
+    <path d="M430 430v40A40 40 0 0 0 470 430"/>
+    <path d="M560 430v40A40 40 0 0 0 600 430"/>
+    <path d="M880 430v40A40 40 0 0 0 920 430"/>
+    <path d="M300 580v40A40 40 0 0 0 340 580"/>
+    <path d="M600 580v40A40 40 0 0 0 640 580"/>
+  </g>
+
+  <!-- Stairs A -->
+  <g fill="none" stroke="#13251E" stroke-width="1">
+    <path d="M490 244H590M490 252H590M490 260H590M490 268H590M490 276H590M490 284H590M490 292H590M490 300H590M490 308H590M490 316H590"/>
+  </g>
+  <path d="M540 312V252M534 258L540 252L546 258" fill="none" stroke="#13251E" stroke-width="1.2"/>
+
+  <!-- Elevator A -->
+  <g fill="none" stroke="#13251E" stroke-width="1.2">
+    <rect x="625" y="250" width="70" height="60"/>
+    <path d="M625 250L695 310M695 250L625 310"/>
+  </g>
+
+  <!-- Restroom fixtures -->
+  <g fill="none" stroke="#13251E" stroke-width="1.2">
+    <path d="M404 540H494M434 540V576M464 540V576"/>
+    <ellipse cx="419" cy="558" rx="6" ry="8"/>
+    <ellipse cx="449" cy="558" rx="6" ry="8"/>
+    <ellipse cx="479" cy="558" rx="6" ry="8"/>
+    <path d="M420 460V540"/>
+    <circle cx="410" cy="480" r="5"/>
+    <circle cx="410" cy="520" r="5"/>
+  </g>
+</svg>
