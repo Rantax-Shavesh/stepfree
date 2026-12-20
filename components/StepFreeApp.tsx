@@ -134,7 +134,9 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
   const swap = useCallback(() => {
     setFromId(toId);
     setToId(fromId);
-  }, [fromId, toId]);
+    const node = school.nodes.find((place) => place.id === toId);
+    if (node) setActiveFloor(node.floor);
+  }, [fromId, toId, school]);
 
   const openReport = useCallback(() => setReportOpen(true), []);
   const closeReport = useCallback(() => setReportOpen(false), []);
