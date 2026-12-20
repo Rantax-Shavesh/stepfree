@@ -63,6 +63,40 @@ describe("findRoute", () => {
     expect(route!.distance).toBeLessThan(250);
   });
 
+  it("ignores reports on places the route does not need", () => {
+    const route = findRoute(cedarGrove, "f1-entrance", "f1-gym", {
+      closedNodeIds: ["f1-cafeteria"],
+    });
+    expect(route).not.toBeNull();
+    expect(route!.path.some((node) => node.id === "f1-cafeteria")).toBe(false);
+  });
+
+  it("returns null when a reported place cuts the only path", () => {
+    expect(
+      findRoute(cedarGrove, "f1-entrance", "f1-gym", { closedNodeIds: ["f1-hall-b"] }),
+    ).toBeNull();
+  });
+
+  it("returns null when the start is reported closed", () => {
+    expect(
+      findRoute(cedarGrove, "f1-lab", "f1-cafeteria", { closedNodeIds: ["f1-lab"] }),
+    ).toBeNull();
+  });
+
+  it("returns null when the destination is reported closed", () => {
+    expect(
+      findRoute(cedarGrove, "f1-lab", "f1-cafeteria", { closedNodeIds: ["f1-cafeteria"] }),
+    ).toBeNull();
+  });
+
+  it("describes elevator floor changes in the steps", () => {
+    const route = findRoute(cedarGrove, "f1-lab", "f2-211", { avoidStairs: true });
+    expect(route).not.toBeNull();
+    const texts = route!.steps.map((step) => step.text);
+    expect(texts).toContain("Take Elevator A up to Floor 2");
+    expect(texts.at(-1)).toBe("Arrive at Room 211");
+  });
+
   it("matches an independent Dijkstra for every pair and option", () => {
     const ids = cedarGrove.nodes.map((node) => node.id);
     for (const from of ids) {

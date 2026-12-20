@@ -27,6 +27,8 @@ const legend: { kind: NodeKind; label: string }[] = [
   { kind: "stairs", label: "Stairs" },
   { kind: "ramp", label: "Ramp" },
   { kind: "entrance", label: "Entrance" },
+  { kind: "restroom", label: "Restroom" },
+  { kind: "exit", label: "Exit" },
 ];
 
 interface SchoolMapProps {
@@ -50,9 +52,7 @@ export function SchoolMap({
 }: SchoolMapProps) {
   const [view, setView] = useState<View>(FULL_VIEW);
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const dragRef = useRef<{ pointerId: number; startX: number; startY: number; view: View } | null>(
-    null,
-  );
+  const dragRef = useRef<{ pointerId: number; inverse: DOMMatrix; last: DOMPoint } | null>(null);
 
   const floor = school.floors.find((item) => item.level === activeFloor) ?? school.floors[0];
 
@@ -91,18 +91,18 @@ export function SchoolMap({
 
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
-      const rect = svg.getBoundingClientRect();
+      const matrix = svg.getScreenCTM();
+      if (!matrix) return;
+      const cursor = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
       const factor = event.deltaY > 0 ? 1.12 : 0.89;
 
       setView((current) => {
         const nextW = Math.min(MAX_W, Math.max(MIN_W, current.w * factor));
         const scale = nextW / current.w;
         const nextH = current.h * scale;
-        const cursorX = current.x + ((event.clientX - rect.left) / rect.width) * current.w;
-        const cursorY = current.y + ((event.clientY - rect.top) / rect.height) * current.h;
         return {
-          x: cursorX - (cursorX - current.x) * scale,
-          y: cursorY - (cursorY - current.y) * scale,
+          x: cursor.x - (cursor.x - current.x) * scale,
+          y: cursor.y - (cursor.y - current.y) * scale,
           w: nextW,
           h: nextH,
         };
@@ -115,11 +115,13 @@ export function SchoolMap({
 
   function handlePointerDown(event: React.PointerEvent<SVGSVGElement>) {
     if (event.button !== 0) return;
+    const matrix = event.currentTarget.getScreenCTM();
+    if (!matrix) return;
+    const inverse = matrix.inverse();
     dragRef.current = {
       pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      view,
+      inverse,
+      last: new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse),
     };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
@@ -127,10 +129,11 @@ export function SchoolMap({
   function handlePointerMove(event: React.PointerEvent<SVGSVGElement>) {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const dx = ((event.clientX - drag.startX) / rect.width) * drag.view.w;
-    const dy = ((event.clientY - drag.startY) / rect.height) * drag.view.h;
-    setView({ ...drag.view, x: drag.view.x - dx, y: drag.view.y - dy });
+    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(drag.inverse);
+    const dx = point.x - drag.last.x;
+    const dy = point.y - drag.last.y;
+    drag.last = point;
+    setView((current) => ({ ...current, x: current.x - dx, y: current.y - dy }));
   }
 
   function handlePointerUp(event: React.PointerEvent<SVGSVGElement>) {
@@ -203,7 +206,7 @@ export function SchoolMap({
           viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
           role="img"
           aria-label={`${floor.name} floor plan of ${school.name}`}
-          className="block h-[420px] w-full cursor-grab touch-none select-none active:cursor-grabbing sm:h-[520px] lg:h-[640px]"
+          className="block h-[420px] w-full cursor-grab touch-pan-y touch-pinch-zoom select-none active:cursor-grabbing sm:h-[520px] lg:h-[640px]"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -330,6 +333,10 @@ export function SchoolMap({
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-dashed border-hazard" />
             Reported
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-0.5 w-4 rounded-full bg-route" />
+            Route
           </span>
         </div>
       </div>

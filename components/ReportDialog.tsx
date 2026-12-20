@@ -14,38 +14,91 @@ import type { SchoolNode } from "@/lib/types";
 interface ReportDialogProps {
   open: boolean;
   places: SchoolNode[];
-  defaultPlaceId: string;
   onClose: () => void;
   onAdd: (report: SchoolReport) => void;
 }
 
-const kinds = Object.keys(reportKindLabels) as ReportKind[];
+function kindsFor(node: SchoolNode | undefined): ReportKind[] {
+  switch (node?.kind) {
+    case "elevator":
+      return ["elevator", "other"];
+    case "restroom":
+      return ["restroom", "other"];
+    case "ramp":
+      return ["ramp", "other"];
+    case "entrance":
+    case "exit":
+      return ["entrance", "other"];
+    default:
+      return ["other"];
+  }
+}
 
-export function ReportDialog({ open, places, defaultPlaceId, onClose, onAdd }: ReportDialogProps) {
-  const [nodeId, setNodeId] = useState(defaultPlaceId);
-  const [kind, setKind] = useState<ReportKind>("elevator");
+const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+export function ReportDialog({ open, places, onClose, onAdd }: ReportDialogProps) {
+  const [nodeId, setNodeId] = useState("");
+  const [kind, setKind] = useState<ReportKind>("other");
   const [note, setNote] = useState("");
   const [photo, setPhoto] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const placeSelect = useRef<HTMLSelectElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  const selectedNode = places.find((place) => place.id === nodeId);
+  const allowedKinds = kindsFor(selectedNode);
 
   useEffect(() => {
     if (!open) return;
-    setNodeId(defaultPlaceId);
-    setKind("elevator");
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    setNodeId("");
+    setKind("other");
     setNote("");
     setPhoto(undefined);
     setError(null);
     const timer = window.setTimeout(() => placeSelect.current?.focus(), 0);
+
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusable = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (element) => !element.hasAttribute("disabled"),
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
+
     window.addEventListener("keydown", onKey);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("keydown", onKey);
+      previouslyFocused?.focus();
     };
-  }, [open, defaultPlaceId, onClose]);
+  }, [open]);
+
+  useEffect(() => {
+    if (!allowedKinds.includes(kind)) setKind(allowedKinds[0]);
+    // Only re-check when the selected place changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodeId]);
 
   if (!open) return null;
 
@@ -73,7 +126,7 @@ export function ReportDialog({ open, places, defaultPlaceId, onClose, onAdd }: R
   }
 
   const selectClass =
-    "w-full rounded-xl border border-line bg-card px-3 py-2.5 text-sm font-medium outline-none transition focus:border-route focus:ring-2 focus:ring-route/20";
+    "w-full rounded-xl border border-line bg-card px-3 py-2.5 text-sm font-medium outline-none transition focus:border-route focus:ring-2 focus:ring-route/20 disabled:cursor-not-allowed disabled:opacity-50";
 
   return (
     <div
@@ -83,6 +136,7 @@ export function ReportDialog({ open, places, defaultPlaceId, onClose, onAdd }: R
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="report-title"
@@ -119,6 +173,9 @@ export function ReportDialog({ open, places, defaultPlaceId, onClose, onAdd }: R
               value={nodeId}
               onChange={(event) => setNodeId(event.target.value)}
             >
+              <option value="" disabled>
+                Choose a place
+              </option>
               {places.map((place) => (
                 <option key={place.id} value={place.id}>
                   {place.label} - Floor {place.floor}
@@ -135,9 +192,10 @@ export function ReportDialog({ open, places, defaultPlaceId, onClose, onAdd }: R
               id="report-kind"
               className={selectClass}
               value={kind}
+              disabled={!nodeId}
               onChange={(event) => setKind(event.target.value as ReportKind)}
             >
-              {kinds.map((option) => (
+              {allowedKinds.map((option) => (
                 <option key={option} value={option}>
                   {reportKindLabels[option]}
                 </option>
@@ -178,7 +236,7 @@ export function ReportDialog({ open, places, defaultPlaceId, onClose, onAdd }: R
             ) : null}
           </div>
 
-          {error ? <p className="text-xs font-medium text-hazard">{error}</p> : null}
+          {error ? <p className="text-xs font-medium text-hazardText">{error}</p> : null}
 
           <div className="flex justify-end gap-2 pt-1">
             <button

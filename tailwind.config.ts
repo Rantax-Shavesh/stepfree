@@ -14,6 +14,7 @@ const config: Config = {
         card: "#FFFFFF",
         route: "#0B7A55",
         hazard: "#C4531D",
+        hazardText: "#9A3E12",
         lift: "#5B4B8A",
         line: "#D9DFD7",
         muted: "#5E6E64",

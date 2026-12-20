@@ -177,14 +177,14 @@ export function findRoute(
   const adjacency = buildAdjacency(school, options);
   const gScore = new Map<string, number>([[from.id, 0]]);
   const cameFrom = new Map<string, string>();
-  const closed = new Set<string>();
-  const open = new MinHeap<{ id: string; f: number }>((a, b) => a.f - b.f);
-  open.push({ id: from.id, f: heuristic(from, to) });
+  const open = new MinHeap<{ id: string; f: number; g: number }>((a, b) => a.f - b.f);
+  open.push({ id: from.id, f: heuristic(from, to), g: 0 });
 
   while (open.size > 0) {
     const current = open.pop();
-    if (!current || closed.has(current.id)) continue;
-    closed.add(current.id);
+    if (!current) continue;
+    // Stale heap entry: a cheaper path to this node was already found.
+    if (current.g > (gScore.get(current.id) ?? Infinity)) continue;
 
     if (current.id === to.id) {
       const path: SchoolNode[] = [];
@@ -199,12 +199,11 @@ export function findRoute(
     }
 
     for (const arc of adjacency.get(current.id) ?? []) {
-      if (closed.has(arc.to)) continue;
-      const tentative = (gScore.get(current.id) ?? Infinity) + arc.weight;
+      const tentative = current.g + arc.weight;
       if (tentative >= (gScore.get(arc.to) ?? Infinity)) continue;
       cameFrom.set(arc.to, current.id);
       gScore.set(arc.to, tentative);
-      open.push({ id: arc.to, f: tentative + heuristic(nodes.get(arc.to)!, to) });
+      open.push({ id: arc.to, f: tentative + heuristic(nodes.get(arc.to)!, to), g: tentative });
     }
   }
 
