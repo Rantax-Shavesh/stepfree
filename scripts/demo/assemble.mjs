@@ -52,7 +52,7 @@ execFileSync(
     "-i",
     voicePath,
     "-vf",
-    "fade=t=in:st=0:d=0.4",
+    "fade=t=in:st=0:d=0.4,subtitles=captions.srt:force_style='FontName=Segoe UI,FontSize=10,BorderStyle=1,Outline=2,Shadow=0,OutlineColour=&H66000000&,PrimaryColour=&HFFFFFF&,MarginV=12,MarginL=40,MarginR=40'",
     "-c:v",
     "libx264",
     "-preset",
@@ -70,7 +70,7 @@ execFileSync(
     "+faststart",
     output,
   ],
-  { stdio: "inherit" },
+  { stdio: "inherit", cwd: outDir },
 );
 
 console.log("wrote", output);

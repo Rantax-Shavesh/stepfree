@@ -75,7 +75,7 @@ npm run build  # production build
 
 ## Demo video
 
-A 2-minute narrated walkthrough is included in the repo: [demo.mp4](demo.mp4). It was generated from the running app with the pipeline in `scripts/demo/` (Playwright capture with scene marks, edge-tts narration, ffmpeg assembly).
+A 2-minute narrated walkthrough with burned-in captions is included in the repo: [demo.mp4](demo.mp4) (captions also in [demo.srt](demo.srt)). It was generated from the running app with the pipeline in `scripts/demo/` (Playwright capture with scene marks, edge-tts narration, ffmpeg assembly).
 
 ## Project structure
 
