@@ -19,6 +19,7 @@ import {
   SCHOOL_STORAGE_KEY,
 } from "@/lib/map-edits";
 import { loadReports, REPORTS_STORAGE_KEY, saveReports, type SchoolReport } from "@/lib/reports";
+import { parseRouteParams, toSearch } from "@/lib/url-state";
 import type { EditMode, FloorLevel, NodeKind, School } from "@/lib/types";
 import { MapEditorPanel } from "./MapEditorPanel";
 import { ReportDialog } from "./ReportDialog";
@@ -67,12 +68,38 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
     const stored = loadSchool(initialSchool);
     setSchool(stored);
     const ends = defaultRouteEnds(stored);
-    setFromId(ends.fromId);
-    setToId(ends.toId);
-    const first = stored.nodes.find((node) => node.id === ends.fromId);
-    if (first) setActiveFloor(first.floor);
+    let nextFrom = ends.fromId;
+    let nextTo = ends.toId;
+    let nextFloor =
+      stored.nodes.find((node) => node.id === ends.fromId)?.floor ?? 1;
+
+    // A shared link wins over the defaults.
+    const shared = parseRouteParams(window.location.search);
+    if (shared.from && stored.nodes.some((node) => node.id === shared.from)) nextFrom = shared.from;
+    if (shared.to && stored.nodes.some((node) => node.id === shared.to)) nextTo = shared.to;
+    if (shared.stairs === false) setAvoidStairs(false);
+    if (shared.elevatorOut) setElevatorOut(true);
+    if (shared.floor) nextFloor = shared.floor;
+
+    setFromId(nextFrom);
+    setToId(nextTo);
+    setActiveFloor(nextFloor);
     setSchoolLoaded(true);
   }, [initialSchool]);
+
+  // Keep the address bar shareable.
+  useEffect(() => {
+    if (!schoolLoaded) return;
+    const search = toSearch({
+      from: fromId,
+      to: toId,
+      stairs: avoidStairs,
+      elevatorOut,
+      floor: activeFloor,
+    });
+    const url = `${window.location.pathname}${search ? `?${search}` : ""}`;
+    window.history.replaceState(null, "", url);
+  }, [schoolLoaded, fromId, toId, avoidStairs, elevatorOut, activeFloor]);
 
   useEffect(() => {
     if (!schoolLoaded) return;

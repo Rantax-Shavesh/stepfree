@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowDownUp, Plus, TriangleAlert, X } from "lucide-react";
+import { ArrowDownUp, Check, Link2, Plus, TriangleAlert, X } from "lucide-react";
+import { useState } from "react";
 import { reportKindLabels, type SchoolReport } from "@/lib/reports";
 import type { RouteResult, School, SchoolNode } from "@/lib/types";
 
@@ -83,6 +84,17 @@ export function RoutePanel({
 
   const placeLabel = new Map(places.map((place) => [place.id, place.label]));
   const endpointReport = reports.find((report) => report.nodeId === fromId || report.nodeId === toId);
+  const [copied, setCopied] = useState(false);
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
 
   const selectClass =
     "w-full rounded-xl border border-line bg-card px-3 py-2.5 text-sm font-medium text-ink outline-none transition focus:border-route focus:ring-2 focus:ring-route/20";
@@ -197,6 +209,18 @@ export function RoutePanel({
                   Uses stairs
                 </span>
               ) : null}
+              <button
+                type="button"
+                onClick={() => void copyLink()}
+                className="ml-auto flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted transition hover:border-ink/30 hover:text-ink"
+              >
+                {copied ? (
+                  <Check className="h-3 w-3" aria-hidden />
+                ) : (
+                  <Link2 className="h-3 w-3" aria-hidden />
+                )}
+                {copied ? "Copied" : "Copy link"}
+              </button>
             </div>
 
             <ol className="mt-4 max-h-56 space-y-3 overflow-y-auto pr-1 lg:max-h-none lg:overflow-visible">

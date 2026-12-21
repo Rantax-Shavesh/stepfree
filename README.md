@@ -26,6 +26,7 @@ StepFree is a web app that plans step-free routes inside a school. You pick wher
 - **Map editor.** Add places, drag them, connect them, rename or delete them, and export the edited school as JSON. Edits are saved in the browser.
 - **Interactive, zoomable floor plan.** Zoom with the buttons or the mouse wheel, pan by dragging, switch floors, and see the route overlaid on the plan.
 - **Route steps and distance.** A numbered step list, total distance in meters, the number of floors, and badges for elevator or stairs use.
+- **Shareable routes.** The address bar always encodes the current route (start, destination, floor, elevator state), so a route can be sent to a classmate.
 - **Fictional demo school with seeded data.** The demo runs on Cedar Grove High School, a two-floor school defined in `seed/school.ts`.
 
 ## How it works

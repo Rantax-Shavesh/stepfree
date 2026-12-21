@@ -282,6 +282,7 @@ export function SchoolMap({
               type="button"
               onClick={onToggleEdit}
               aria-pressed={editing}
+              aria-label={editing ? "Finish editing the map" : "Edit the map"}
               className={`mr-1 flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
                 editing
                   ? "border-ink bg-ink text-paper"
