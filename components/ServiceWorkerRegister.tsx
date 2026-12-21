@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
+import { BASE_PATH } from "../lib/base-path";
 
-const trimmedBasePath = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/+$/, "");
-const swUrl = `${trimmedBasePath}/sw.js`;
-const scope = `${trimmedBasePath}/`;
+const swUrl = `${BASE_PATH}/sw.js`;
+const scope = `${BASE_PATH}/`;
 
 const isProduction = process.env.NODE_ENV === "production";
 

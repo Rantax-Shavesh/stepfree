@@ -7,6 +7,7 @@
   <!-- Special rooms -->
   <rect x="480" y="230" width="120" height="100" fill="#EEEFEA"/>
   <rect x="600" y="230" width="120" height="100" fill="#F1EDF8"/>
+  <rect x="780" y="230" width="120" height="100" fill="#F1EDF8"/>
   <rect x="400" y="430" width="100" height="150" fill="#F3EFE6"/>
   <rect x="260" y="430" width="140" height="150" fill="#E8F1F7"/>
 
@@ -26,9 +27,9 @@
 
   <!-- Inner walls -->
   <g fill="none" stroke="#13251E" stroke-width="3" stroke-linecap="square">
-    <path d="M340 40V330M720 40V330M480 230V330M600 230V330"/>
+    <path d="M340 40V330M720 40V330M480 230V330M600 230V330M780 230H900M780 230V330M900 230V330"/>
     <path d="M340 230H400M440 230H720"/>
-    <path d="M40 330H160M200 330H340M480 330H520M560 330H640M680 330H900M940 330H1160"/>
+    <path d="M40 330H160M200 330H340M480 330H520M560 330H640M680 330H860M940 330H1160"/>
     <path d="M40 430H120M160 430H300M340 430H430M470 430H560M600 430H880M920 430H1160"/>
     <path d="M260 430V580M400 430V580M500 430V580M700 430V720M380 580V720"/>
     <path d="M40 580H300M340 580H600M640 580H700"/>
@@ -61,6 +62,12 @@
   <g fill="none" stroke="#13251E" stroke-width="1.2">
     <rect x="625" y="250" width="70" height="60"/>
     <path d="M625 250L695 310M695 250L625 310"/>
+  </g>
+
+  <!-- Elevator B -->
+  <g fill="none" stroke="#13251E" stroke-width="1.2">
+    <rect x="825" y="250" width="70" height="60"/>
+    <path d="M825 250L895 310M895 250L825 310"/>
   </g>
 
   <!-- Restroom fixtures -->

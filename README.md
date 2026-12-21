@@ -7,17 +7,17 @@ Live demo: https://rantax-shavesh.github.io/stepfree/ · Repository: https://git
 ## Screenshots
 
 ![Cross-floor step-free route from Science Lab 101 to Room 211](docs/screenshots/route.png)
-*A cross-floor step-free route: Science Lab 101 to Room 211 via Elevator A.*
+*A cross-floor step-free route: Science Lab 101 to Room 211 via Elevator B, with one outage toggle per elevator in the panel.*
 
 ![Elevator outage state](docs/screenshots/outage.png)
-*Elevator A out of service: the elevator is marked closed and the panel explains that no step-free route remains.*
+*Elevator B out of service: it is marked closed on the map and the route reroutes through Elevator A.*
 
 ![Map editor](docs/screenshots/editor.png)
 *The map editor: rename a place, change its type, manage its connections, and import or export the school as JSON.*
 
 ## The problem
 
-Schools are built around stairs. Students on crutches or in wheelchairs, visitors, and staff who cannot take stairs have no reliable way to find a step-free path through the building. A floor plan shows rooms, not routes, and a single elevator outage can turn a normal trip into a dead end.
+Schools are built around stairs. Students on crutches or in wheelchairs, visitors, and staff who cannot take stairs have no reliable way to find a step-free path through the building. A floor plan shows rooms, not routes, and an elevator outage can turn a normal trip into a dead end.
 
 ## Who it is for
 
@@ -31,8 +31,8 @@ StepFree is a web app that plans step-free routes inside a school. You pick wher
 
 ### Features
 
-- **Step-free A\* routing across floors.** Stairs are skipped by default, and the route can cross between floors through the elevator.
-- **Elevator outage simulation.** The "Elevator A is out of service" toggle closes the elevator edge and re-runs the route. If no step-free route remains, the app says so and offers the stairs route instead.
+- **Step-free A\* routing across floors.** Stairs are skipped by default, and the route can cross between floors through an elevator.
+- **Elevator outage simulation.** There are two elevators (A and B), each with its own "out of service" toggle. Taking one out closes its cross-floor edges and re-runs the route, which reroutes through the other elevator; when every elevator is out, the app says no step-free route remains and offers the stairs route instead.
 - **Issue reports.** Report a broken elevator, blocked ramp, closed entrance, or another problem. Reported places are avoided when routing, marked on the map, and stored in the browser.
 - **Map editor.** Add places, drag them, connect them, rename or delete them, and export the edited school as JSON - or import a previously exported JSON back into the editor. Edits are saved in the browser.
 - **Interactive, zoomable floor plan.** Zoom with the buttons or the mouse wheel, pan by dragging, switch floors, and see the route overlaid on the plan.
@@ -49,10 +49,10 @@ StepFree is a web app that plans step-free routes inside a school. You pick wher
 
 The school is a weighted graph.
 
-- **Nodes** are places: rooms, hallways, entrances, exits, restrooms, ramps, stairs, and the elevator. Each node has a floor, a label, and x/y coordinates in the same space as the floor plan.
+- **Nodes** are places: rooms, hallways, entrances, exits, restrooms, ramps, stairs, and the elevators. Each node has a floor, a label, and x/y coordinates in the same space as the floor plan.
 - **Edges** are walkable connections between places, labeled as hallway, door, elevator, or stairs. Each edge has an `accessible` flag and an optional explicit distance.
 
-Stairs edges are marked `accessible: false`, so step-free mode drops them along with any other inaccessible edge. Elevator edges connect the elevator node on one floor to the elevator node on the other, which is how a route crosses floors. An edge costs its explicit distance when one is set, otherwise the straight-line distance between its nodes; cross-floor edges without a distance cost a fixed floor penalty.
+Stairs edges are marked `accessible: false`, so step-free mode drops them along with any other inaccessible edge. Each elevator is a pair of nodes (one per floor) joined by a cross-floor elevator edge, and that is how a route crosses floors. An edge costs its explicit distance when one is set, otherwise the straight-line distance between its nodes; cross-floor edges without a distance cost a fixed floor penalty.
 
 ### A\* search
 
@@ -128,6 +128,7 @@ CosmoHacks2026-StepFree/
 │   ├── SUBMISSION.md
 │   └── WORKSHOP_BONUS.md
 ├── lib/
+│   ├── base-path.ts
 │   ├── graph.ts
 │   ├── map-edits.ts
 │   ├── reports.ts
@@ -141,6 +142,9 @@ CosmoHacks2026-StepFree/
 │   │   ├── icon-192.png
 │   │   ├── icon-512.png
 │   │   └── icon-maskable-512.png
+│   ├── screenshots/
+│   │   ├── editor.png
+│   │   └── route.png
 │   └── sw.js
 ├── scripts/
 │   └── demo/
@@ -186,13 +190,13 @@ Cedar Grove High School is a fictional two-floor school. Its rooms, connections,
 
 ## Editing the map
 
-Click **Edit map** above the floor plan to open the editor. In Select mode you can drag places and edit their name, type, and connections in the panel. Add place mode drops a new place wherever you click, and Connect mode links two places (across floors only through the elevator or the stairs). Edits are saved in this browser; **Export JSON** downloads the current school and **Import JSON** loads an exported school back in, so an edited map can replace the seed data.
+Click **Edit map** above the floor plan to open the editor. In Select mode you can drag places and edit their name, type, and connections in the panel. Add place mode drops a new place wherever you click, and Connect mode links two places (across floors only through an elevator or the stairs). Edits are saved in this browser; **Export JSON** downloads the current school and **Import JSON** loads an exported school back in, so an edited map can replace the seed data.
 
 ## Project docs
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - graph model, A\* routing, persistence, URL state, component map and deployment.
 - [TASKS.md](TASKS.md) - backlog: done, blocked on owner.
-- [STATUS.md](STATUS.md) - consolidated build status for cycles 1-5.
+- [STATUS.md](STATUS.md) - consolidated build status and the wave stats table.
 - [docs/SUBMISSION.md](docs/SUBMISSION.md) - Cosmo Hacks 2026 submission checklist.
 - [docs/WORKSHOP_BONUS.md](docs/WORKSHOP_BONUS.md) - workshop bonus recovery plan.
 - [docs/AI_USAGE.md](docs/AI_USAGE.md) - what AI tools were used and how their work was reviewed.

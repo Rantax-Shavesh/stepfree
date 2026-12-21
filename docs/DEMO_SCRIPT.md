@@ -4,7 +4,7 @@ Record at 1080p, show the real app working, and keep the cursor deliberate.
 
 ## 0:00-0:15 - The problem
 
-> For most of us, getting to class is just walking. But for a student on crutches, in a wheelchair, or a parent visiting for the first time, a school can be a maze with dead ends. Floor plans show rooms - not routes - and one elevator outage can break the whole trip.
+> For most of us, getting to class is just walking. But for a student on crutches, in a wheelchair, or a parent visiting for the first time, a school can be a maze with dead ends. Floor plans show rooms - not routes - and an elevator outage can break the whole trip.
 
 Show: the app on screen, Ground Floor plan, slowly panning.
 
@@ -18,12 +18,12 @@ Show: header + "Plan a step-free route" panel.
 
 1. Set From = Science Lab 101, To = Room 211.
 2. Point at the route line on the Ground Floor, then the Upper Floor tab (the green dot shows the route continues there).
-3. Read two route steps aloud: "Enter Elevator A", "Take Elevator A up to Floor 2".
+3. Read two route steps aloud: "Enter Elevator B", "Take Elevator B up to Floor 2".
 4. Zoom in with the mouse wheel and drag the plan; hit reset.
-5. Flip "Elevator A is out of service".
-6. Show the warning: "No step-free route right now", then click "Show stairs route" and point at the stairs segment.
+5. Flip "Elevator B is out of service": the route immediately reroutes through Elevator A.
+6. Flip "Elevator A is out of service" too: the warning "No step-free route right now" appears. Click "Show stairs route" and point at the stairs segment.
 
-> The route crosses floors through the elevator. Now the elevator is out of service - StepFree tells us there is no step-free route instead of quietly sending us into a stairwell.
+> The route crosses floors through an elevator. Take that one out and StepFree reroutes through the other elevator - the school has two. Take both out and it tells us there is no step-free route instead of quietly sending us into a stairwell.
 
 ## 1:30-2:05 - How it was built
 

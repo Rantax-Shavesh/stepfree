@@ -11,7 +11,14 @@ export interface QuickRoute {
   fromId: string;
   toId: string;
   avoidStairs: boolean;
-  elevatorOut: boolean;
+  /** Elevator labels taken out of service when the preset is applied. */
+  elevatorsOut: string[];
+}
+
+export interface ElevatorControl {
+  label: string;
+  out: boolean;
+  onChange: (out: boolean) => void;
 }
 
 interface RoutePanelProps {
@@ -24,8 +31,8 @@ interface RoutePanelProps {
   onSwap: () => void;
   avoidStairs: boolean;
   onAvoidStairsChange: (value: boolean) => void;
-  elevatorOut: boolean;
-  onElevatorOutChange: (value: boolean) => void;
+  /** One entry per elevator in the school, each with its own outage toggle. */
+  elevators: ElevatorControl[];
   route: RouteResult | null;
   onShowStairsRoute: () => void;
   quickRoutes: QuickRoute[];
@@ -34,10 +41,6 @@ interface RoutePanelProps {
   onOpenReport: () => void;
   onRemoveReport: (id: string) => void;
   storageBlocked: boolean;
-  /** Label of the first elevator in the school; falls back to the school data, then "Elevator". */
-  elevatorName?: string;
-  /** Number of distinct elevators, used to keep the outage copy grammatical. */
-  elevatorCount?: number;
 }
 
 function Toggle({
@@ -81,8 +84,7 @@ export function RoutePanel({
   onSwap,
   avoidStairs,
   onAvoidStairsChange,
-  elevatorOut,
-  onElevatorOutChange,
+  elevators,
   route,
   onShowStairsRoute,
   quickRoutes,
@@ -91,8 +93,6 @@ export function RoutePanel({
   onOpenReport,
   onRemoveReport,
   storageBlocked,
-  elevatorName,
-  elevatorCount,
 }: RoutePanelProps) {
   const grouped = school.floors.map((floor) => ({
     floor,
@@ -101,24 +101,17 @@ export function RoutePanel({
       .sort((a, b) => a.label.localeCompare(b.label)),
   }));
 
-  // Same floors can show the same elevator twice, so distinct labels count the elevators.
-  const elevatorLabels = [
+  const allElevatorsOut = elevators.length > 0 && elevators.every((elevator) => elevator.out);
+  // Name the elevator the route actually uses; "Elevator" when it is ambiguous.
+  const routeElevatorLabels = [
     ...new Set(
-      school.nodes
+      (route?.path ?? [])
         .filter((node) => node.kind === "elevator")
         .map((node) => node.label.trim())
         .filter(Boolean),
     ),
   ];
-  const resolvedElevatorName = elevatorName ?? elevatorLabels[0] ?? "Elevator";
-  const resolvedElevatorCount = elevatorCount ?? elevatorLabels.length;
-  const elevatorIsPlural = resolvedElevatorCount > 1;
-  const elevatorOutLabel = elevatorIsPlural
-    ? "Elevators are out of service"
-    : `${resolvedElevatorName} is out of service`;
-  const elevatorOutHint = elevatorIsPlural
-    ? "Try the route again with the elevators closed"
-    : "Try the route again with the elevator closed";
+  const routeElevatorLabel = routeElevatorLabels.length === 1 ? routeElevatorLabels[0] : "Elevator";
 
   const placeLabel = new Map(places.map((place) => [place.id, place.label]));
   const endpointReport = reports.find((report) => report.nodeId === fromId || report.nodeId === toId);
@@ -223,12 +216,14 @@ export function RoutePanel({
           checked={avoidStairs}
           onChange={onAvoidStairsChange}
         />
-        <Toggle
-          label={elevatorOutLabel}
-          hint={elevatorOutHint}
-          checked={elevatorOut}
-          onChange={onElevatorOutChange}
-        />
+        {elevators.map((elevator) => (
+          <Toggle
+            key={elevator.label}
+            label={`${elevator.label} is out of service`}
+            checked={elevator.out}
+            onChange={elevator.onChange}
+          />
+        ))}
       </div>
 
       <div className="mt-5 border-t border-line pt-4">
@@ -258,7 +253,7 @@ export function RoutePanel({
               </span>
               {route.usesElevator ? (
                 <span className="rounded-full bg-lift/10 px-2.5 py-1 text-xs font-medium text-lift">
-                  {elevatorIsPlural ? "Elevator" : resolvedElevatorName}
+                  {routeElevatorLabel}
                 </span>
               ) : null}
               {route.usesStairs ? (
@@ -324,7 +319,9 @@ export function RoutePanel({
             </p>
             <p className="mt-1 text-sm text-muted">
               {avoidStairs
-                ? "A reported issue or an elevator outage may be blocking the only accessible path. You can still see the shortest walking route."
+                ? allElevatorsOut
+                  ? "Every elevator is out of service right now, so no step-free route can cross floors. You can still see the shortest walking route."
+                  : "A reported issue or an elevator outage may be blocking the only accessible path. You can still see the shortest walking route."
                 : "A reported issue may be blocking every path to this place. Remove a report or pick another destination."}
             </p>
             {avoidStairs ? (

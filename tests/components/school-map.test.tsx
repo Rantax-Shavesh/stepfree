@@ -37,7 +37,7 @@ function renderMap(overrides: Partial<ComponentProps<typeof SchoolMap>> = {}) {
     fromId: "f1-lab",
     toId: "f2-211",
     reportNodeIds: [],
-    elevatorOut: false,
+    closedElevatorIds: [],
     editing: false,
     editMode: "select",
     selectedNodeId: null,
@@ -107,6 +107,38 @@ describe("SchoolMap", () => {
     await user.keyboard("{ArrowUp}");
 
     expect(props.onNodeMove).toHaveBeenCalledWith("f1-lab", { x: 900, y: 612 });
+  });
+
+  it("marks only the elevator that is closed", () => {
+    const { container } = renderMap({ closedElevatorIds: ["f1-elevator"] });
+
+    expect(container.querySelectorAll(".elevator-closed")).toHaveLength(1);
+    expect(
+      container.querySelector('[data-node-id="f1-elevator"] .elevator-closed'),
+    ).not.toBeNull();
+    expect(
+      container.querySelector('[data-node-id="f1-elevator-b"] .elevator-closed'),
+    ).toBeNull();
+  });
+
+  it("draws no elevator marking when every elevator is open", () => {
+    const { container } = renderMap();
+
+    expect(container.querySelectorAll(".elevator-closed")).toHaveLength(0);
+  });
+
+  it("does not dash the walkable hallway edge into a closed elevator", () => {
+    const { container } = renderMap({ closedElevatorIds: ["f1-elevator"] });
+
+    expect(
+      container.querySelector('[data-node-id="f1-elevator"] .elevator-closed'),
+    ).not.toBeNull();
+
+    // The lobby hallway stays open for routing, so it is not drawn as a hazard.
+    const lobbyEdge = container.querySelector('line[data-edge-id="e1-elevator"]');
+    expect(lobbyEdge).not.toBeNull();
+    expect(lobbyEdge).not.toHaveAttribute("stroke-dasharray");
+    expect(container.querySelectorAll('line[stroke-dasharray="8 5"]')).toHaveLength(0);
   });
 
   it("draws the route polyline for the active floor only", () => {

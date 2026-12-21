@@ -25,8 +25,105 @@ import { InstallPrompt } from "./InstallPrompt";
 import { MapEditorPanel } from "./MapEditorPanel";
 import { OfflineIndicator } from "./OfflineIndicator";
 import { ReportDialog } from "./ReportDialog";
-import { RoutePanel, type QuickRoute } from "./RoutePanel";
+import { RoutePanel, type ElevatorControl, type QuickRoute } from "./RoutePanel";
 import { SchoolMap } from "./SchoolMap";
+
+interface ElevatorShaft {
+  /** Stable identity: the elevator node at the root of the shaft's component. */
+  id: string;
+  label: string;
+  nodeIds: string[];
+  /** Cross-floor elevator edges: the only edges an outage closes. */
+  edgeIds: string[];
+}
+
+/**
+ * Groups elevator nodes into shafts by the cross-floor edges that connect
+ * them, so two elevators that happen to share a label stay separate.
+ */
+function groupElevatorShafts(school: School): ElevatorShaft[] {
+  const elevatorNodes = school.nodes.filter((node) => node.kind === "elevator");
+  if (elevatorNodes.length === 0) return [];
+  const nodeById = new Map(elevatorNodes.map((node) => [node.id, node]));
+  const elevatorEdges = school.edges.filter(
+    (edge) => edge.kind === "elevator" && nodeById.has(edge.from) && nodeById.has(edge.to),
+  );
+
+  // Union-find over the elevator nodes, joined by their cross-floor edges.
+  const parent = new Map(elevatorNodes.map((node) => [node.id, node.id]));
+  const findRoot = (id: string): string => {
+    let root = id;
+    while (parent.get(root) !== root) root = parent.get(root)!;
+    while (parent.get(id) !== root) {
+      const next = parent.get(id)!;
+      parent.set(id, root);
+      id = next;
+    }
+    return root;
+  };
+  for (const edge of elevatorEdges) {
+    const a = findRoot(edge.from);
+    const b = findRoot(edge.to);
+    if (a !== b) parent.set(b, a);
+  }
+
+  const groups = new Map<string, { nodeIds: string[]; edgeIds: string[] }>();
+  for (const node of elevatorNodes) {
+    const root = findRoot(node.id);
+    const group = groups.get(root) ?? { nodeIds: [], edgeIds: [] };
+    group.nodeIds.push(node.id);
+    groups.set(root, group);
+  }
+  for (const edge of elevatorEdges) {
+    groups.get(findRoot(edge.from))?.edgeIds.push(edge.id);
+  }
+
+  const shafts = [...groups.entries()]
+    .filter(([, group]) => group.edgeIds.length > 0)
+    .map(([root, group]) => {
+      const label = nodeById.get(group.nodeIds[0])?.label.trim() || "Elevator";
+      const floors = [
+        ...new Set(
+          group.nodeIds
+            .map((id) => nodeById.get(id)?.floor)
+            .filter((floor): floor is FloorLevel => floor !== undefined),
+        ),
+      ].sort((a, b) => a - b);
+      return { id: root, label, floors, nodeIds: group.nodeIds, edgeIds: group.edgeIds };
+    });
+
+  const labelCounts = new Map<string, number>();
+  for (const shaft of shafts) {
+    labelCounts.set(shaft.label, (labelCounts.get(shaft.label) ?? 0) + 1);
+  }
+  return shafts.map(({ floors, ...shaft }) => ({
+    ...shaft,
+    // Two shafts can share a label; keep their toggles distinguishable.
+    label:
+      (labelCounts.get(shaft.label) ?? 0) > 1
+        ? `${shaft.label} (Floors ${floors.join(", ")})`
+        : shaft.label,
+  }));
+}
+
+/**
+ * Keeps only outage ids that still exist in the school, expanding legacy
+ * elevator node ids (old share links) to the shaft's cross-floor edge ids.
+ */
+function normalizeOutageIds(school: School, ids: string[]): string[] {
+  if (ids.length === 0) return [];
+  const requested = new Set(ids);
+  const normalized: string[] = [];
+  for (const shaft of groupElevatorShafts(school)) {
+    if (
+      shaft.edgeIds.some((id) => requested.has(id)) ||
+      shaft.nodeIds.some((id) => requested.has(id))
+    ) {
+      normalized.push(...shaft.edgeIds);
+    }
+  }
+  return normalized;
+}
 
 export function StepFreeApp({ school: initialSchool }: { school: School }) {
   const [school, setSchool] = useState<School>(initialSchool);
@@ -37,7 +134,7 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
   const [fromId, setFromId] = useState(() => defaultRouteEnds(initialSchool).fromId);
   const [toId, setToId] = useState(() => defaultRouteEnds(initialSchool).toId);
   const [avoidStairs, setAvoidStairs] = useState(true);
-  const [elevatorOut, setElevatorOut] = useState(false);
+  const [outElevatorEdgeIds, setOutElevatorEdgeIds] = useState<string[]>([]);
   const [activeFloor, setActiveFloor] = useState<FloorLevel>(
     () => initialSchool.nodes.find((node) => node.id === defaultRouteEnds(initialSchool).fromId)?.floor ?? 1,
   );
@@ -56,26 +153,69 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
     () => school.nodes.filter((node) => node.kind !== "hallway"),
     [school],
   );
-  const elevatorEdgeIds = useMemo(
-    () => school.edges.filter((edge) => edge.kind === "elevator").map((edge) => edge.id),
-    [school],
+  // Elevators are grouped into shafts, and outages are stored by the
+  // cross-floor edge ids that routing closes. Renaming a shaft or re-importing
+  // the school can no longer silently reopen it, and duplicate labels stay
+  // separate toggles.
+  const elevators = useMemo(() => groupElevatorShafts(school), [school]);
+  const outElevatorIdSet = useMemo(() => new Set(outElevatorEdgeIds), [outElevatorEdgeIds]);
+  const elevatorOut = useCallback(
+    (elevator: ElevatorShaft) => elevator.edgeIds.every((id) => outElevatorIdSet.has(id)),
+    [outElevatorIdSet],
   );
-  // Each elevator is drawn once per floor, so distinct labels tell the elevators apart.
-  const elevatorLabels = useMemo(
-    () => [
-      ...new Set(
-        school.nodes
-          .filter((node) => node.kind === "elevator")
-          .map((node) => node.label.trim())
-          .filter(Boolean),
-      ),
-    ],
-    [school],
+  const allElevatorsOut =
+    elevators.length > 0 && elevators.every((elevator) => elevatorOut(elevator));
+  const closedElevatorNodeIds = useMemo(
+    () =>
+      elevators
+        .filter((elevator) => elevatorOut(elevator))
+        .flatMap((elevator) => elevator.nodeIds),
+    [elevators, elevatorOut],
+  );
+  const elevatorControls = useMemo<ElevatorControl[]>(
+    () =>
+      elevators.map((elevator) => ({
+        label: elevator.label,
+        out: elevatorOut(elevator),
+        onChange: (out: boolean) => {
+          setOutElevatorEdgeIds((current) => {
+            const next = new Set(current);
+            for (const id of elevator.edgeIds) {
+              if (out) next.add(id);
+              else next.delete(id);
+            }
+            // Keep the order canonical so share links are stable.
+            return elevators
+              .flatMap((item) => item.edgeIds)
+              .filter((id) => next.has(id));
+          });
+        },
+      })),
+    [elevators, elevatorOut],
   );
   const selectedNode = useMemo(
     () => school.nodes.find((node) => node.id === selectedNodeId) ?? null,
     [school, selectedNodeId],
   );
+
+  // The outage preset closes exactly the elevator edges the demo route uses,
+  // so applying it visibly reroutes through the other elevator.
+  const demoElevatorEdgeIds = useMemo(() => {
+    const demoRoute = findRoute(school, "f1-lab", "f2-211", { avoidStairs: true });
+    if (!demoRoute) return [];
+    const used: string[] = [];
+    for (let index = 0; index < demoRoute.path.length - 1; index += 1) {
+      const from = demoRoute.path[index].id;
+      const to = demoRoute.path[index + 1].id;
+      const edge = school.edges.find(
+        (item) =>
+          item.kind === "elevator" &&
+          ((item.from === from && item.to === to) || (item.from === to && item.to === from)),
+      );
+      if (edge && !used.includes(edge.id)) used.push(edge.id);
+    }
+    return used;
+  }, [school]);
 
   const quickRoutes = useMemo<QuickRoute[]>(() => {
     const ids = new Set(school.nodes.map((node) => node.id));
@@ -86,7 +226,7 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
         fromId: "f1-lab",
         toId: "f2-211",
         avoidStairs: true,
-        elevatorOut: false,
+        elevatorsOut: [],
       },
       {
         id: "elevator-outage",
@@ -94,7 +234,9 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
         fromId: "f1-lab",
         toId: "f2-211",
         avoidStairs: true,
-        elevatorOut: true,
+        // QuickRoute.elevatorsOut carries outage ids; by now those are the
+        // elevator edge ids that routing closes.
+        elevatorsOut: demoElevatorEdgeIds,
       },
       {
         id: "same-floor",
@@ -102,10 +244,15 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
         fromId: "f1-office",
         toId: "f1-library",
         avoidStairs: true,
-        elevatorOut: false,
+        elevatorsOut: [],
       },
-    ].filter((preset) => ids.has(preset.fromId) && ids.has(preset.toId));
-  }, [school]);
+    ].filter(
+      (preset) =>
+        ids.has(preset.fromId) &&
+        ids.has(preset.toId) &&
+        (preset.id !== "elevator-outage" || preset.elevatorsOut.length > 0),
+    );
+  }, [school, demoElevatorEdgeIds]);
 
   // Restore the edited school from this browser, if one was saved.
   useEffect(() => {
@@ -122,8 +269,19 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
     if (shared.from && stored.nodes.some((node) => node.id === shared.from)) nextFrom = shared.from;
     if (shared.to && stored.nodes.some((node) => node.id === shared.to)) nextTo = shared.to;
     if (shared.stairs === false) setAvoidStairs(false);
-    if (shared.elevatorOut) setElevatorOut(true);
+    if (shared.elevatorOut) {
+      setOutElevatorEdgeIds(
+        normalizeOutageIds(
+          stored,
+          stored.edges.filter((edge) => edge.kind === "elevator").map((edge) => edge.id),
+        ),
+      );
+    } else if (shared.elevatorsOut && shared.elevatorsOut.length > 0) {
+      // New links carry edge ids; old ones carried elevator node ids.
+      setOutElevatorEdgeIds(normalizeOutageIds(stored, shared.elevatorsOut));
+    }
     if (shared.floor) nextFloor = shared.floor;
+    if (shared.edit) setEditing(true);
 
     setFromId(nextFrom);
     setToId(nextTo);
@@ -138,12 +296,24 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
       from: fromId,
       to: toId,
       stairs: avoidStairs,
-      elevatorOut,
+      // Keep the legacy all-out flag for old links; encode a partial outage by elevator edge ids.
+      elevatorOut: allElevatorsOut,
+      elevatorsOut: allElevatorsOut ? undefined : outElevatorEdgeIds,
       floor: activeFloor,
+      edit: editing,
     });
     const url = `${window.location.pathname}${search ? `?${search}` : ""}`;
     window.history.replaceState(null, "", url);
-  }, [schoolLoaded, fromId, toId, avoidStairs, elevatorOut, activeFloor]);
+  }, [
+    schoolLoaded,
+    fromId,
+    toId,
+    avoidStairs,
+    allElevatorsOut,
+    outElevatorEdgeIds,
+    activeFloor,
+    editing,
+  ]);
 
   useEffect(() => {
     if (!schoolLoaded) return;
@@ -174,6 +344,17 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
     });
   }, [school]);
 
+  // Keep outage ids valid when the school changes: renames keep the edge id,
+  // while deletes, imports and resets can drop edges that no longer exist.
+  useEffect(() => {
+    setOutElevatorEdgeIds((current) => {
+      const next = normalizeOutageIds(school, current);
+      return next.length === current.length && next.every((id, index) => id === current[index])
+        ? current
+        : next;
+    });
+  }, [school]);
+
   // Keep open tabs in sync.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
@@ -181,6 +362,7 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
       if (event.key === SCHOOL_STORAGE_KEY || event.key === null) {
         const stored = loadSchool(initialSchool);
         setSchool(stored);
+        setOutElevatorEdgeIds((current) => normalizeOutageIds(stored, current));
         const ends = defaultRouteEnds(stored);
         setFromId(ends.fromId);
         setToId(ends.toId);
@@ -196,10 +378,10 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
     () =>
       findRoute(school, fromId, toId, {
         avoidStairs,
-        closedEdgeIds: elevatorOut ? elevatorEdgeIds : [],
+        closedEdgeIds: outElevatorEdgeIds,
         closedNodeIds: activeReports.map((report) => report.nodeId),
       }),
-    [school, fromId, toId, avoidStairs, elevatorOut, elevatorEdgeIds, activeReports],
+    [school, fromId, toId, avoidStairs, outElevatorEdgeIds, activeReports],
   );
 
   const swap = useCallback(() => {
@@ -217,7 +399,7 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
       setFromId(preset.fromId);
       setToId(preset.toId);
       setAvoidStairs(preset.avoidStairs);
-      setElevatorOut(preset.elevatorOut);
+      setOutElevatorEdgeIds(normalizeOutageIds(school, preset.elevatorsOut));
       setActiveFloor(fromNode.floor);
     },
     [school],
@@ -337,6 +519,7 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
   function handleReset() {
     skipNextSave.current = school !== initialSchool;
     setSchool(initialSchool);
+    setOutElevatorEdgeIds((current) => normalizeOutageIds(initialSchool, current));
     resetSchool();
     setSelectedNodeId(null);
     setConnectFromId(null);
@@ -352,6 +535,7 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
 
   function handleImportSchool(imported: School) {
     setSchool(imported);
+    setOutElevatorEdgeIds((current) => normalizeOutageIds(imported, current));
     const ends = defaultRouteEnds(imported);
     setFromId(ends.fromId);
     setToId(ends.toId);
@@ -414,8 +598,7 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
               onSwap={swap}
               avoidStairs={avoidStairs}
               onAvoidStairsChange={setAvoidStairs}
-              elevatorOut={elevatorOut}
-              onElevatorOutChange={setElevatorOut}
+              elevators={elevatorControls}
               route={route}
               onShowStairsRoute={() => setAvoidStairs(false)}
               quickRoutes={quickRoutes}
@@ -424,8 +607,6 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
               onOpenReport={openReport}
               onRemoveReport={removeReport}
               storageBlocked={reportsBlocked}
-              elevatorName={elevatorLabels[0] ?? "Elevator"}
-              elevatorCount={elevatorLabels.length}
             />
           )}
         </div>
@@ -439,7 +620,7 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
             fromId={fromId}
             toId={toId}
             reportNodeIds={activeReports.map((report) => report.nodeId)}
-            elevatorOut={elevatorOut}
+            closedElevatorIds={closedElevatorNodeIds}
             editing={editing}
             editMode={editMode}
             selectedNodeId={selectedNodeId}

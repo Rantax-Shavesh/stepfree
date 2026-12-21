@@ -10,15 +10,15 @@ StepFree is a static, client-side Next.js app. A school is a weighted graph, A\*
                           ▼
         ┌──────── StepFreeApp (client state) ────────┐
         │ school · fromId · toId · avoidStairs       │
-        │ elevatorOut · reports · edit mode · floor  │
+        │ elevatorsOut · reports · edit mode · floor │
         └───┬──────────────┬──────────────┬──────────┘
             │              │              │
             ▼              ▼              ▼
      lib/graph.ts     localStorage    URL search
      findRoute (A*)   stepfree.        ?from=&to=
             │         school.v1       &stairs=0
-            │         stepfree.       &elevatorOut=1
-            │         reports.v1      &floor=
+            │         stepfree.       &elevatorsOut=
+            │         reports.v1      &floor=&edit=1
             ▼
       RouteResult
       ┌─────┴──────┐
@@ -46,9 +46,9 @@ StepFree is a static, client-side Next.js app. A school is a weighted graph, A\*
 - `g` is the cost so far. `h` is admissible: straight-line distance when both nodes share a floor, otherwise `MIN_CROSS_FLOOR_COST` (20) per floor.
 - The search pops the cheapest node, skips stale heap entries, stops when the destination is popped, and rebuilds the path from a came-from map.
 - `describeRoute` turns the path into numbered steps (start, elevator or ramp cues, floor changes, arrival), the total distance, the floors touched, and `usesElevator` / `usesStairs` flags.
-- It returns `null` when no route exists. The UI uses that honestly: with the elevator out it offers the stairs route instead of silently routing through stairs.
+- It returns `null` when no route exists. The UI uses that honestly: when every elevator is out it offers the stairs route instead of silently routing through stairs.
 
-The elevator outage toggle closes every elevator edge, and issue reports close the reported nodes. Both feed the same `RouteOptions` path.
+Each elevator has its own outage toggle, which closes that elevator's cross-floor edges (its shaft is also marked closed on the map), and issue reports close the reported nodes. Both feed the same `RouteOptions` path, so taking one elevator out reroutes through the other one when it can.
 
 ## Persistence (localStorage)
 
@@ -71,8 +71,10 @@ The address bar always describes the current view, so any route is shareable:
 
 - `from`, `to`: place ids.
 - `stairs=0`: the user allowed stairs (omitted while step-free is on).
-- `elevatorOut=1`: the elevator outage toggle is on.
+- `elevatorsOut`: the cross-floor elevator edge ids that are out of service (for example `e-elevator-1-2,e-elevator-b-1-2`). Older links carried elevator node ids; `StepFreeApp` normalizes both forms on load.
+- `elevatorOut=1`: legacy flag for "every elevator is out". It is still read from old links and written when all elevators are out.
 - `floor=1|2`: the visible floor.
+- `edit=1`: the map editor is open.
 
 `toSearch` writes the query with `history.replaceState` (no navigation history spam); `parseRouteParams` reads it on load. A shared link wins over the default start and destination, and ids that do not exist in the loaded school are ignored.
 
@@ -85,7 +87,7 @@ The address bar always describes the current view, so any route is shareable:
 | `app/manifest.ts` | Web app manifest metadata route (name, icons, standalone display, base-path-aware `id`/`scope`/`start_url`). |
 | `components/StepFreeApp.tsx` | Client orchestrator: owns school, route ends, toggles, reports and editor state; wires persistence and URL sync; runs `findRoute`; builds the quick route presets and handles JSON import. |
 | `components/SchoolMap.tsx` | SVG floor plan with pan/zoom, floor tabs, route overlay, node markers, report marks, the elevator-closed overlay and editor interactions. |
-| `components/RoutePanel.tsx` | Start/destination pickers, swap, quick route presets, step-free and elevator toggles, route steps, distance, badges, copy link with a manual-copy fallback, and the outage / "no route" states. |
+| `components/RoutePanel.tsx` | Start/destination pickers, swap, quick route presets, step-free and per-elevator outage toggles, route steps, distance, badges, copy link with a manual-copy fallback, and the outage / "no route" states. |
 | `components/MapEditorPanel.tsx` | Select/add/connect modes, place details, connection list, reset, and JSON export/import. |
 | `components/ReportDialog.tsx` | Accessible modal to file a report at a place, with an optional photo. |
 | `components/InstallPrompt.tsx` | Header "Install app" button: listens for `beforeinstallprompt`, hides when the app already runs standalone (or on iOS, which has no event) and after the prompt is used or dismissed; renders nothing otherwise. |
@@ -124,6 +126,8 @@ The app ships a web manifest and a hand-written service worker; there is no PWA 
 ### Manifest (`app/manifest.ts`)
 
 - A metadata route (`dynamic = "force-static"` so the static export emits it) with name/short name "StepFree", `display: "standalone"`, `background_color: "#F4F6F1"`, `theme_color: "#13251E"` and a full icon set: the SVG mark (`sizes: "any"`), PNG 192x192 and 512x512 icons, and a 512x512 maskable PNG (`public/icons/`).
+- `lang: "en"`, `orientation: "any"` and `categories: ["education", "navigation"]` describe the app, and two wide 1920x1080 `screenshots` (`public/screenshots/route.png`, `editor.png`) feed Chrome's richer install dialog.
+- `shortcuts` add long-press actions: "Plan a route" opens `?from=f1-lab&to=f2-211` and "Edit the school map" opens the app root, both with the 192x192 icon.
 - `app/apple-icon.png` (180x180) is the iOS home-screen icon, and `app/layout.tsx` sets `appleWebApp` metadata (capable, title "StepFree") because iOS ignores most of the manifest.
 - `resolveBasePath()` is the single source of truth for URLs inside the manifest: `NEXT_PUBLIC_BASE_PATH` when set (trailing slashes trimmed), else `/stepfree` when `GITHUB_PAGES=true`, else `""`. `id`, `scope` and `start_url` all use that app scope, so an installed app opens at the right subpath.
 - `app/layout.tsx` also exports a `viewport` with `themeColor: "#13251E"`.
@@ -147,9 +151,9 @@ The app ships a web manifest and a hand-written service worker; there is no PWA 
 
 ## Tests
 
-Vitest (`tests/`), 68 tests across 10 files:
+Vitest (`tests/`), 10 test files, all passing:
 
-- `graph.test.ts` - same-floor routes, cross-floor via elevator, elevator closed, stairs fallback, stairs never used in step-free mode, report-closed nodes, step text, and a full cross-check against an independent Dijkstra for every pair and option combination.
+- `graph.test.ts` - same-floor routes, cross-floor via an elevator, each elevator closed in turn (the route crosses through the other one), all elevators closed, stairs fallback, stairs never used in step-free mode, report-closed nodes, step text, and a full cross-check against an independent Dijkstra for every pair and option combination.
 - `map-edits.test.ts` - school validation, place CRUD, connection rules, default route ends, storage round-trip and failure handling.
 - `reports.test.ts` - report validation, storage round-trip and failure handling, id generation.
 - `url-state.test.ts` - URL parsing, round-trip and default omission.
@@ -163,5 +167,5 @@ Vitest (`tests/`), 68 tests across 10 files:
 ## Constraints and non-goals
 
 - Per-browser data: edits and reports are not synced between devices or users (no backend).
-- Two floors (1 and 2), one elevator and one stairwell in the demo school; the graph model supports more nodes, but `FloorLevel` is limited to floors 1-2.
+- Two floors (1 and 2), two elevators (A and B) and one stairwell in the demo school; the graph model supports more nodes, but `FloorLevel` is limited to floors 1-2.
 - No authentication and no floor plan upload; floor plans are static SVGs.

@@ -108,7 +108,11 @@ function buildAdjacency(school: School, options: RouteOptions): Map<string, Path
   return adjacency;
 }
 
-function describeRoute(path: SchoolNode[], distance: number): RouteResult {
+function describeRoute(
+  path: SchoolNode[],
+  edges: SchoolEdge[],
+  distance: number,
+): RouteResult {
   const steps: RouteStep[] = [];
   const first = path[0];
   const last = path[path.length - 1];
@@ -142,8 +146,10 @@ function describeRoute(path: SchoolNode[], distance: number): RouteResult {
   const floors = Array.from(new Set(path.map((node) => node.floor))).sort(
     (a, b) => a - b,
   ) as FloorLevel[];
-  const usesElevator = path.some((node) => node.kind === "elevator");
-  const usesStairs = path.some((node) => node.kind === "stairs");
+  // A route only uses an elevator or stairs when it rides a matching edge.
+  // Merely starting or ending at an elevator/stairs node does not count.
+  const usesElevator = edges.some((edge) => edge.kind === "elevator");
+  const usesStairs = edges.some((edge) => edge.kind === "stairs");
 
   return { path, steps, distance, floors, usesElevator, usesStairs };
 }
@@ -176,7 +182,7 @@ export function findRoute(
 
   const adjacency = buildAdjacency(school, options);
   const gScore = new Map<string, number>([[from.id, 0]]);
-  const cameFrom = new Map<string, string>();
+  const cameFrom = new Map<string, { from: string; edge: SchoolEdge }>();
   const open = new MinHeap<{ id: string; f: number; g: number }>((a, b) => a.f - b.f);
   open.push({ id: from.id, f: heuristic(from, to), g: 0 });
 
@@ -188,20 +194,24 @@ export function findRoute(
 
     if (current.id === to.id) {
       const path: SchoolNode[] = [];
+      const traversedEdges: SchoolEdge[] = [];
       let cursor: string | undefined = to.id;
       while (cursor) {
         const node = nodes.get(cursor);
         if (!node) break;
         path.unshift(node);
-        cursor = cameFrom.get(cursor);
+        const previous = cameFrom.get(cursor);
+        if (!previous) break;
+        traversedEdges.unshift(previous.edge);
+        cursor = previous.from;
       }
-      return describeRoute(path, gScore.get(to.id) ?? 0);
+      return describeRoute(path, traversedEdges, gScore.get(to.id) ?? 0);
     }
 
     for (const arc of adjacency.get(current.id) ?? []) {
       const tentative = current.g + arc.weight;
       if (tentative >= (gScore.get(arc.to) ?? Infinity)) continue;
-      cameFrom.set(arc.to, current.id);
+      cameFrom.set(arc.to, { from: current.id, edge: arc.edge });
       gScore.set(arc.to, tentative);
       open.push({ id: arc.to, f: tentative + heuristic(nodes.get(arc.to)!, to), g: tentative });
     }

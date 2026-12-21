@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { findRoute } from "../lib/graph";
 import { cedarGrove } from "../seed/school";
 
-const elevatorEdgeIds = ["e-elevator-1-2"];
+const elevatorAEdgeIds = ["e-elevator-1-2"];
+const elevatorBEdgeIds = ["e-elevator-b-1-2"];
+const allElevatorEdgeIds = [...elevatorAEdgeIds, ...elevatorBEdgeIds];
 
 describe("findRoute", () => {
   it("routes between two rooms on the same floor", () => {
@@ -22,18 +24,42 @@ describe("findRoute", () => {
     expect(route!.floors).toEqual([1, 2]);
   });
 
-  it("returns null when the elevator is closed and step-free is required", () => {
+  it("still crosses floors through Elevator B when Elevator A is out", () => {
     const route = findRoute(cedarGrove, "f1-lab", "f2-211", {
       avoidStairs: true,
-      closedEdgeIds: elevatorEdgeIds,
+      closedEdgeIds: elevatorAEdgeIds,
+    });
+    expect(route).not.toBeNull();
+    expect(route!.usesElevator).toBe(true);
+    expect(route!.usesStairs).toBe(false);
+    expect(route!.floors).toEqual([1, 2]);
+    expect(route!.path.some((node) => node.id === "f1-elevator-b")).toBe(true);
+    expect(route!.steps.map((step) => step.text)).toContain("Take Elevator B up to Floor 2");
+  });
+
+  it("still crosses floors through Elevator A when Elevator B is out", () => {
+    const route = findRoute(cedarGrove, "f1-lab", "f2-211", {
+      avoidStairs: true,
+      closedEdgeIds: elevatorBEdgeIds,
+    });
+    expect(route).not.toBeNull();
+    expect(route!.usesElevator).toBe(true);
+    expect(route!.path.some((node) => node.id === "f1-elevator")).toBe(true);
+    expect(route!.steps.map((step) => step.text)).toContain("Take Elevator A up to Floor 2");
+  });
+
+  it("returns null when every elevator is closed and step-free is required", () => {
+    const route = findRoute(cedarGrove, "f1-lab", "f2-211", {
+      avoidStairs: true,
+      closedEdgeIds: allElevatorEdgeIds,
     });
     expect(route).toBeNull();
   });
 
-  it("falls back to the stairs when step-free is not required", () => {
+  it("falls back to the stairs when every elevator is closed and step-free is not required", () => {
     const route = findRoute(cedarGrove, "f1-lab", "f2-211", {
       avoidStairs: false,
-      closedEdgeIds: elevatorEdgeIds,
+      closedEdgeIds: allElevatorEdgeIds,
     });
     expect(route).not.toBeNull();
     expect(route!.usesStairs).toBe(true);
@@ -93,39 +119,71 @@ describe("findRoute", () => {
     const route = findRoute(cedarGrove, "f1-lab", "f2-211", { avoidStairs: true });
     expect(route).not.toBeNull();
     const texts = route!.steps.map((step) => step.text);
-    expect(texts).toContain("Take Elevator A up to Floor 2");
+    const usedElevator = route!.path.find((node) => node.kind === "elevator");
+    expect(usedElevator).toBeDefined();
+    expect(texts).toContain(`Take ${usedElevator!.label} up to Floor 2`);
+    expect(texts).toContain(`Enter ${usedElevator!.label}`);
     expect(texts.at(-1)).toBe("Arrive at Room 211");
   });
 
-  it("matches an independent Dijkstra for every pair and option", () => {
-    const ids = cedarGrove.nodes.map((node) => node.id);
-    for (const from of ids) {
-      for (const to of ids) {
-        for (const avoidStairs of [true, false]) {
-          for (const closedEdgeIds of [[], elevatorEdgeIds]) {
-            const options = { avoidStairs, closedEdgeIds };
-            const expected = dijkstraDistance(from, to, options);
+  it("does not flag elevator use when the route only starts at an elevator", () => {
+    const route = findRoute(cedarGrove, "f1-elevator", "f1-lab", { avoidStairs: true });
+    expect(route).not.toBeNull();
+    expect(route!.path.at(0)?.id).toBe("f1-elevator");
+    expect(route!.usesElevator).toBe(false);
+    expect(route!.usesStairs).toBe(false);
+  });
+
+  it("does not flag stair use when the route only starts at the stairs", () => {
+    const route = findRoute(cedarGrove, "f1-stairs", "f1-lab", { avoidStairs: true });
+    expect(route).not.toBeNull();
+    expect(route!.path.at(0)?.id).toBe("f1-stairs");
+    expect(route!.usesStairs).toBe(false);
+    expect(route!.usesElevator).toBe(false);
+  });
+
+  it(
+    "matches an independent Dijkstra for every pair and option",
+    () => {
+      const ids = cedarGrove.nodes.map((node) => node.id);
+      const optionSets = [true, false].flatMap((avoidStairs) =>
+        [[], elevatorAEdgeIds, elevatorBEdgeIds, allElevatorEdgeIds].map((closedEdgeIds) => ({
+          avoidStairs,
+          closedEdgeIds,
+        })),
+      );
+
+      for (const from of ids) {
+        for (const options of optionSets) {
+          // One Dijkstra per (start, option set) fills distances to every
+          // target, so each pair check below is O(1) instead of a full search.
+          const expected = dijkstraDistances(from, options);
+          for (const to of ids) {
+            const expectedDistance = expected.get(to);
             const route = findRoute(cedarGrove, from, to, options);
-            if (expected === null) {
-              expect(route, `${from} -> ${to}`).toBeNull();
+            const label = `${from} -> ${to} (avoidStairs: ${options.avoidStairs}, closed: [${options.closedEdgeIds.join(", ")}])`;
+            if (expectedDistance === undefined) {
+              expect(route, label).toBeNull();
             } else {
-              expect(route, `${from} -> ${to}`).not.toBeNull();
-              expect(route!.distance).toBeCloseTo(expected, 6);
+              expect(route, label).not.toBeNull();
+              expect(route!.distance, label).toBeCloseTo(expectedDistance, 6);
             }
           }
         }
       }
-    }
-  });
+    },
+    30_000,
+  );
 });
 
-/** Plain Dijkstra used to cross-check the A* implementation. */
-function dijkstraDistance(
+/** Plain Dijkstra used to cross-check the A* implementation. Fills the
+ * shortest distance from `fromId` to every reachable node. */
+function dijkstraDistances(
   fromId: string,
-  toId: string,
   options: { avoidStairs: boolean; closedEdgeIds: string[] },
-): number | null {
+): Map<string, number> {
   const nodes = new Map(cedarGrove.nodes.map((node) => [node.id, node]));
+  const closedEdges = new Set(options.closedEdgeIds);
   const distance = new Map<string, number>([[fromId, 0]]);
   const visited = new Set<string>();
   const queue = [fromId];
@@ -135,10 +193,9 @@ function dijkstraDistance(
     const current = queue.shift()!;
     if (visited.has(current)) continue;
     visited.add(current);
-    if (current === toId) return distance.get(current) ?? null;
 
     for (const edge of cedarGrove.edges) {
-      if (options.closedEdgeIds.includes(edge.id)) continue;
+      if (closedEdges.has(edge.id)) continue;
       if (options.avoidStairs && (!edge.accessible || edge.kind === "stairs")) continue;
 
       let neighbor: string | null = null;
@@ -158,5 +215,5 @@ function dijkstraDistance(
     }
   }
 
-  return null;
+  return distance;
 }

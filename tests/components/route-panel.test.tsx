@@ -24,8 +24,10 @@ function renderPanel(overrides: Partial<ComponentProps<typeof RoutePanel>> = {})
     onSwap: vi.fn(),
     avoidStairs: true,
     onAvoidStairsChange: vi.fn(),
-    elevatorOut: false,
-    onElevatorOutChange: vi.fn(),
+    elevators: [
+      { label: "Elevator A", out: false, onChange: vi.fn() },
+      { label: "Elevator B", out: false, onChange: vi.fn() },
+    ],
     route: null,
     onShowStairsRoute: vi.fn(),
     quickRoutes: [],
@@ -48,14 +50,14 @@ describe("RoutePanel", () => {
 
     expect(screen.getByText(`${Math.round(route!.distance / 10)} m`)).toBeInTheDocument();
     expect(screen.getByText("2 floors")).toBeInTheDocument();
-    // The place selects also contain "Elevator A" options, so scope to the badge.
-    expect(screen.getByText("Elevator A", { selector: "span" })).toBeInTheDocument();
+    // The place selects also contain "Elevator B" options, so scope to the badge.
+    expect(screen.getByText("Elevator B", { selector: "span" })).toBeInTheDocument();
     expect(screen.queryByText("Uses stairs")).not.toBeInTheDocument();
     for (const step of route!.steps) {
       expect(screen.getByText(step.text)).toBeInTheDocument();
     }
     expect(screen.getByText("Start at Science Lab 101")).toBeInTheDocument();
-    expect(screen.getByText("Take Elevator A up to Floor 2")).toBeInTheDocument();
+    expect(screen.getByText("Take Elevator B up to Floor 2")).toBeInTheDocument();
     expect(screen.getByText("Arrive at Room 211")).toBeInTheDocument();
   });
 
@@ -106,7 +108,7 @@ describe("RoutePanel", () => {
     expect(props.onRemoveReport).toHaveBeenCalledWith("report-1");
   });
 
-  it("warns when a route endpoint has an active report", () => {
+  it("replaces the route summary and steps with a warning when a route endpoint has an active report", () => {
     const reports: SchoolReport[] = [
       {
         id: "report-1",
@@ -118,10 +120,45 @@ describe("RoutePanel", () => {
     ];
     const route = findRoute(cedarGrove, "f1-lab", "f2-211", { avoidStairs: true });
 
-    renderPanel({ reports, route });
+    const { container } = renderPanel({ reports, route });
 
     expect(screen.getByText("Science Lab 101 is reported closed")).toBeInTheDocument();
-    expect(screen.queryByText("Elevator A", { selector: "span" })).not.toBeInTheDocument();
+    // The warning card replaces the route summary badge and the step list.
+    expect(screen.queryByText(`${Math.round(route!.distance / 10)} m`)).not.toBeInTheDocument();
+    expect(container.querySelector("ol")).toBeNull();
+    expect(screen.queryByText("Start at Science Lab 101")).not.toBeInTheDocument();
+  });
+
+  it("renders an outage toggle per elevator and calls its handler", async () => {
+    const user = userEvent.setup();
+    const onElevatorA = vi.fn();
+    const onElevatorB = vi.fn();
+    renderPanel({
+      elevators: [
+        { label: "Elevator A", out: false, onChange: onElevatorA },
+        { label: "Elevator B", out: true, onChange: onElevatorB },
+      ],
+    });
+
+    expect(screen.getByRole("checkbox", { name: "Elevator A is out of service" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Elevator B is out of service" })).toBeChecked();
+
+    await user.click(screen.getByRole("checkbox", { name: "Elevator A is out of service" }));
+
+    expect(onElevatorA).toHaveBeenCalledWith(true);
+    expect(onElevatorB).not.toHaveBeenCalled();
+  });
+
+  it("explains when every elevator is out of service", () => {
+    renderPanel({
+      route: null,
+      elevators: [
+        { label: "Elevator A", out: true, onChange: vi.fn() },
+        { label: "Elevator B", out: true, onChange: vi.fn() },
+      ],
+    });
+
+    expect(screen.getByText(/Every elevator is out of service right now/)).toBeInTheDocument();
   });
 
   it("mentions storage being blocked and opens the report dialog", async () => {

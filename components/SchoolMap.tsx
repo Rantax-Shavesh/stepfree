@@ -2,12 +2,12 @@
 
 import { Maximize2, Minus, Pencil, Plus, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BASE_PATH } from "../lib/base-path";
 import type { EditMode, FloorLevel, NodeKind, RouteResult, School, SchoolNode } from "@/lib/types";
 
 const FULL_VIEW = { x: 0, y: 0, w: 1200, h: 760 };
 const MIN_W = 320;
 const MAX_W = 1300;
-const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 type View = typeof FULL_VIEW;
 
@@ -40,7 +40,8 @@ interface SchoolMapProps {
   fromId: string;
   toId: string;
   reportNodeIds: string[];
-  elevatorOut?: boolean;
+  /** Node ids of the elevators that are out of service. */
+  closedElevatorIds?: string[];
   editing?: boolean;
   editMode?: EditMode;
   selectedNodeId?: string | null;
@@ -60,7 +61,7 @@ export function SchoolMap({
   fromId,
   toId,
   reportNodeIds,
-  elevatorOut = false,
+  closedElevatorIds = [],
   editing = false,
   editMode = "select",
   selectedNodeId = null,
@@ -93,6 +94,8 @@ export function SchoolMap({
 
   const nodesOnFloor = school.nodes.filter((node) => node.floor === activeFloor);
   const nodeById = new Map(school.nodes.map((node) => [node.id, node]));
+  const closedElevatorIdSet = new Set(closedElevatorIds);
+  const elevatorsClosed = closedElevatorIdSet.size > 0;
   const edgesOnFloor = school.edges.filter((edge) => {
     const from = nodeById.get(edge.from);
     const to = nodeById.get(edge.to);
@@ -308,7 +311,7 @@ export function SchoolMap({
         />
         {route?.usesStairs ? "Stairs route" : "Route"}
       </span>
-      {elevatorOut ? (
+      {elevatorsClosed ? (
         <span className="flex items-center gap-1.5">
           <svg viewBox="0 0 12 12" className="h-3 w-3 text-hazard" aria-hidden>
             <circle
@@ -364,7 +367,7 @@ export function SchoolMap({
         </div>
 
         <div className="flex items-center gap-1">
-          {elevatorOut ? (
+          {elevatorsClosed ? (
             <span className="mr-1 flex items-center gap-1 rounded-full border border-hazard/40 bg-hazard/10 px-2.5 py-1 text-[11px] font-semibold text-hazardText">
               <TriangleAlert className="h-3 w-3" aria-hidden />
               Elevator closed
@@ -438,10 +441,16 @@ export function SchoolMap({
             const to = nodeById.get(edge.to);
             if (!from || !to) return null;
             const stairs = edge.kind === "stairs";
-            const cut = elevatorOut && (from.kind === "elevator" || to.kind === "elevator");
+            // Only the elevator's own cross-floor edge is a hazard. The hallway
+            // into the lobby stays walkable even when the elevator is out.
+            const cut =
+              edge.kind === "elevator" &&
+              ((from.kind === "elevator" && closedElevatorIdSet.has(from.id)) ||
+                (to.kind === "elevator" && closedElevatorIdSet.has(to.id)));
             return (
               <line
                 key={edge.id}
+                data-edge-id={edge.id}
                 x1={from.x}
                 y1={from.y}
                 x2={to.x}
@@ -484,6 +493,7 @@ export function SchoolMap({
             const isFrom = node.id === fromId;
             const isTo = node.id === toId;
             const reported = reportNodeIds.includes(node.id);
+            const elevatorClosed = node.kind === "elevator" && closedElevatorIdSet.has(node.id);
             const labelAbove = node.kind === "stairs" || node.kind === "elevator";
             return (
               <g
@@ -549,8 +559,8 @@ export function SchoolMap({
                   stroke={isHallway ? "none" : "#FFFFFF"}
                   strokeWidth={isHallway ? 0 : 2.5}
                 />
-                {elevatorOut && node.kind === "elevator" ? (
-                  <g aria-hidden>
+                {elevatorClosed ? (
+                  <g className="elevator-closed" aria-hidden>
                     <circle
                       cx={node.x}
                       cy={node.y}
