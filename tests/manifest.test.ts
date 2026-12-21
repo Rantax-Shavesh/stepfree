@@ -18,6 +18,29 @@ afterEach(() => {
   for (const key of ENV_KEYS) delete process.env[key];
 });
 
+const ICONS = [
+  { file: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: undefined },
+  { file: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+  { file: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+  {
+    file: "/icons/icon-maskable-512.png",
+    sizes: "512x512",
+    type: "image/png",
+    purpose: "maskable",
+  },
+];
+
+function expectIcons(value: Awaited<ReturnType<typeof loadManifest>>, basePath: string) {
+  expect(value.icons).toHaveLength(ICONS.length);
+  ICONS.forEach((icon, index) => {
+    const entry = value.icons?.[index];
+    expect(entry?.src).toBe(`${basePath}${icon.file}`);
+    expect(entry?.sizes).toBe(icon.sizes);
+    expect(entry?.type).toBe(icon.type);
+    expect(entry?.purpose).toBe(icon.purpose);
+  });
+}
+
 describe("web app manifest", () => {
   it("uses the site root outside GitHub Pages", async () => {
     const value = await loadManifest();
@@ -25,7 +48,7 @@ describe("web app manifest", () => {
     expect(value.start_url).toBe("/");
     expect(value.scope).toBe("/");
     expect(value.id).toBe("/");
-    expect(value.icons?.[0]?.src).toBe("/icon.svg");
+    expectIcons(value, "");
   });
 
   it("falls back to /stepfree on GitHub Pages without NEXT_PUBLIC_BASE_PATH", async () => {
@@ -34,7 +57,7 @@ describe("web app manifest", () => {
     expect(value.start_url).toBe("/stepfree/");
     expect(value.scope).toBe("/stepfree/");
     expect(value.id).toBe("/stepfree/");
-    expect(value.icons?.[0]?.src).toBe("/stepfree/icon.svg");
+    expectIcons(value, "/stepfree");
   });
 
   it("prefers NEXT_PUBLIC_BASE_PATH and normalizes a trailing slash", async () => {
@@ -43,7 +66,7 @@ describe("web app manifest", () => {
     expect(value.start_url).toBe("/custom/");
     expect(value.scope).toBe("/custom/");
     expect(value.id).toBe("/custom/");
-    expect(value.icons?.[0]?.src).toBe("/custom/icon.svg");
+    expectIcons(value, "/custom");
   });
 
   it("keeps the installability metadata", async () => {

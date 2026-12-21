@@ -1,7 +1,7 @@
 /* StepFree service worker: app-shell precache, offline navigation fallback. */
 
 const CACHE_PREFIX = "stepfree-";
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v3";
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const NETWORK_TIMEOUT_MS = 3000;
 
@@ -11,8 +11,20 @@ const SHELL_URL = new URL("./", self.registration.scope).href;
 const SCOPE_PATH = new URL(self.registration.scope).pathname;
 const BASE_PATH = SCOPE_PATH.endsWith("/") ? SCOPE_PATH.slice(0, -1) : SCOPE_PATH;
 
+// Assets that matter offline but are not referenced from the shell HTML:
+// the floor plans are loaded as <image href> by the map, and the manifest
+// icons are only named in the manifest. Resolved against the shell, so the
+// list is base-path aware and the same at / and under /stepfree/.
+const EXTRA_PRECACHE = [
+  "floors/floor-1.svg",
+  "floors/floor-2.svg",
+  "icons/icon-192.png",
+  "icons/icon-512.png",
+  "icons/icon-maskable-512.png",
+];
+
 self.addEventListener("install", (event) => {
-  // Precache the shell and the assets the shell actually references. A
+  // Precache the shell, the assets it references, and EXTRA_PRECACHE. A
   // failure to fetch the shell rejects install on purpose: the previous
   // worker (and its cache) keeps serving until a later install succeeds.
   event.waitUntil(precacheShell());
@@ -61,8 +73,8 @@ self.addEventListener("fetch", (event) => {
 
 /**
  * Fetch the shell HTML, cache it, then cache every same-origin asset it
- * references. Each asset is independent: one 404 or network error never
- * aborts the install.
+ * references plus the explicit EXTRA_PRECACHE list. Each asset is
+ * independent: one 404 or network error never aborts the install.
  */
 async function precacheShell() {
   const cache = await caches.open(CACHE_NAME);
@@ -78,16 +90,20 @@ async function precacheShell() {
 
   const assetUrls = extractAssetUrls(html).filter((url) => url !== SHELL_URL);
 
-  await Promise.all(
-    assetUrls.map(async (url) => {
-      try {
-        const asset = await fetch(url, { cache: "reload" });
-        if (asset.ok) await cache.put(url, asset);
-      } catch {
-        // Best effort: a missing asset must not abort the install.
-      }
-    }),
-  );
+  await Promise.all([
+    ...assetUrls.map((url) => precacheUrl(cache, url)),
+    ...EXTRA_PRECACHE.map((path) => precacheUrl(cache, new URL(path, SHELL_URL).href)),
+  ]);
+}
+
+/** Fetch and cache one URL. Failures are swallowed on purpose. */
+async function precacheUrl(cache, url) {
+  try {
+    const response = await fetch(url, { cache: "reload" });
+    if (response.ok) await cache.put(url, response);
+  } catch {
+    // Best effort: a missing asset must not abort the install.
+  }
 }
 
 /** Pull src/href URLs out of the shell HTML. */

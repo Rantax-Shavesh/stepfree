@@ -10,7 +10,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { isSchool } from "@/lib/map-edits";
 import type { EditMode, NodeKind, School, SchoolNode } from "@/lib/types";
 
@@ -69,6 +69,7 @@ export function MapEditorPanel({
   onImportSchool,
 }: MapEditorPanelProps) {
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [importMessage, setImportMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(
     null,
   );
@@ -78,6 +79,11 @@ export function MapEditorPanel({
     : [];
 
   const activeMode = modes.find((mode) => mode.id === editMode) ?? modes[0];
+
+  // A pending delete confirm only applies to the place it was armed for.
+  useEffect(() => {
+    setConfirmDeleteId(null);
+  }, [selectedNode?.id]);
 
   async function handleImportFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -235,14 +241,37 @@ export function MapEditorPanel({
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => onDeleteNode(selectedNode.id)}
-              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-hazard/30 px-3 py-2 text-xs font-medium text-hazardText transition hover:bg-hazard/5"
-            >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden />
-              Delete this place
-            </button>
+            {confirmDeleteId === selectedNode.id ? (
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmDeleteId(null);
+                    onDeleteNode(selectedNode.id);
+                  }}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-hazard px-3 py-2 text-xs font-medium text-white transition hover:bg-hazard/90"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                  Really delete?
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteId(null)}
+                  className="rounded-xl border border-line px-3 py-2 text-xs font-medium text-muted transition hover:border-ink/30 hover:text-ink"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteId(selectedNode.id)}
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-hazard/30 px-3 py-2 text-xs font-medium text-hazardText transition hover:bg-hazard/5"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                Delete this place
+              </button>
+            )}
           </div>
         ) : (
           <p className="text-sm text-muted">

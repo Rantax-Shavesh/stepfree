@@ -285,6 +285,54 @@ export function SchoolMap({
     }
   }
 
+  // Shared between the desktop overlay and the static row shown under the map on phones.
+  const legendContent = (
+    <>
+      {legend.map((item) => (
+        <span key={item.kind} className="flex items-center gap-1.5">
+          <span
+            className="inline-block h-2.5 w-2.5 rounded-full"
+            style={{ backgroundColor: kindColor[item.kind] }}
+          />
+          {item.label}
+        </span>
+      ))}
+      <span className="flex items-center gap-1.5">
+        <span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-dashed border-hazard" />
+        Reported
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span
+          className="inline-block h-0.5 w-4 rounded-full"
+          style={{ backgroundColor: routeStroke }}
+        />
+        {route?.usesStairs ? "Stairs route" : "Route"}
+      </span>
+      {elevatorOut ? (
+        <span className="flex items-center gap-1.5">
+          <svg viewBox="0 0 12 12" className="h-3 w-3 text-hazard" aria-hidden>
+            <circle
+              cx="6"
+              cy="6"
+              r="5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeDasharray="2 1.5"
+            />
+            <path
+              d="M3.5 3.5l5 5M8.5 3.5l-5 5"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          </svg>
+          Elevator closed
+        </span>
+      ) : null}
+    </>
+  );
+
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-soft">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
@@ -560,50 +608,14 @@ export function SchoolMap({
           </div>
         ) : null}
 
-        <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap gap-x-3 gap-y-1 rounded-xl border border-line bg-white/90 px-3 py-2 text-[11px] text-muted backdrop-blur">
-          {legend.map((item) => (
-            <span key={item.kind} className="flex items-center gap-1.5">
-              <span
-                className="inline-block h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: kindColor[item.kind] }}
-              />
-              {item.label}
-            </span>
-          ))}
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-dashed border-hazard" />
-            Reported
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span
-              className="inline-block h-0.5 w-4 rounded-full"
-              style={{ backgroundColor: routeStroke }}
-            />
-            {route?.usesStairs ? "Stairs route" : "Route"}
-          </span>
-          {elevatorOut ? (
-            <span className="flex items-center gap-1.5">
-              <svg viewBox="0 0 12 12" className="h-3 w-3 text-hazard" aria-hidden>
-                <circle
-                  cx="6"
-                  cy="6"
-                  r="5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeDasharray="2 1.5"
-                />
-                <path
-                  d="M3.5 3.5l5 5M8.5 3.5l-5 5"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-              Elevator closed
-            </span>
-          ) : null}
+        {/* Desktop keeps the legend as an overlay; phones get it below the plan so it never covers the floor. */}
+        <div className="pointer-events-none absolute bottom-3 left-3 hidden flex-wrap gap-x-3 gap-y-1 rounded-xl border border-line bg-white/90 px-3 py-2 text-[11px] text-muted backdrop-blur lg:flex">
+          {legendContent}
         </div>
+      </div>
+
+      <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-line bg-card px-4 py-2 text-[11px] text-muted lg:hidden">
+        {legendContent}
       </div>
     </section>
   );

@@ -88,8 +88,10 @@ The address bar always describes the current view, so any route is shareable:
 | `components/RoutePanel.tsx` | Start/destination pickers, swap, quick route presets, step-free and elevator toggles, route steps, distance, badges, copy link with a manual-copy fallback, and the outage / "no route" states. |
 | `components/MapEditorPanel.tsx` | Select/add/connect modes, place details, connection list, reset, and JSON export/import. |
 | `components/ReportDialog.tsx` | Accessible modal to file a report at a place, with an optional photo. |
+| `components/InstallPrompt.tsx` | Header "Install app" button: listens for `beforeinstallprompt`, hides when the app already runs standalone (or on iOS, which has no event) and after the prompt is used or dismissed; renders nothing otherwise. |
+| `components/OfflineIndicator.tsx` | Header chip shown only while `navigator.onLine` is false ("Offline - routes still work"). |
 | `components/ServiceWorkerRegister.tsx` | Client-only service worker registration, update handling and dev cleanup; renders nothing. |
-| `public/sw.js` | Hand-written service worker: app-shell precache, offline navigation fallback, cache-first static assets. |
+| `public/sw.js` | Hand-written service worker: app-shell precache (plus both floor plans and the manifest icons), offline navigation fallback, cache-first static assets. |
 
 State is owned by `StepFreeApp`; the other components are presentational and receive props. `app/page.tsx` stays a server component and `"use client"` starts at `StepFreeApp`.
 
@@ -121,19 +123,20 @@ The app ships a web manifest and a hand-written service worker; there is no PWA 
 
 ### Manifest (`app/manifest.ts`)
 
-- A metadata route (`dynamic = "force-static"` so the static export emits it) with name/short name "StepFree", `display: "standalone"`, `background_color: "#F4F6F1"`, `theme_color: "#13251E"` and an SVG icon (`sizes: "any"`).
+- A metadata route (`dynamic = "force-static"` so the static export emits it) with name/short name "StepFree", `display: "standalone"`, `background_color: "#F4F6F1"`, `theme_color: "#13251E"` and a full icon set: the SVG mark (`sizes: "any"`), PNG 192x192 and 512x512 icons, and a 512x512 maskable PNG (`public/icons/`).
+- `app/apple-icon.png` (180x180) is the iOS home-screen icon, and `app/layout.tsx` sets `appleWebApp` metadata (capable, title "StepFree") because iOS ignores most of the manifest.
 - `resolveBasePath()` is the single source of truth for URLs inside the manifest: `NEXT_PUBLIC_BASE_PATH` when set (trailing slashes trimmed), else `/stepfree` when `GITHUB_PAGES=true`, else `""`. `id`, `scope` and `start_url` all use that app scope, so an installed app opens at the right subpath.
 - `app/layout.tsx` also exports a `viewport` with `themeColor: "#13251E"`.
 
 ### Service worker (`public/sw.js`)
 
 - **Base-path handling:** the scope comes from the registration, not a hard-coded path. `SHELL_URL` is `./` resolved against `self.registration.scope`, and `BASE_PATH` is that scope's pathname without the trailing slash. The same file works at `/` and under `/stepfree/`.
-- **Install (precache):** fetch the shell HTML with `cache: "reload"`, store it, regex-parse its `src`/`href` URLs, keep only same-origin URLs inside the base path, strip query/hash, and cache each asset independently. One bad asset cannot abort the install; a failed shell fetch does reject it on purpose so the previous worker and cache keep serving.
+- **Install (precache):** fetch the shell HTML with `cache: "reload"`, store it, regex-parse its `src`/`href` URLs, keep only same-origin URLs inside the base path, strip query/hash, and cache each asset independently. `EXTRA_PRECACHE` also caches both floor plans (`floors/floor-1.svg`, `floors/floor-2.svg` - the map loads them as `<image href>`, so the shell HTML never references them) and the manifest icons (`icons/icon-192.png`, `icon-512.png`, `icon-maskable-512.png`), resolved against the shell URL so the list is base-path aware. Every asset has its own try/catch, so one bad asset cannot abort the install; a failed shell fetch does reject it on purpose so the previous worker and cache keep serving.
 - **Fetch strategy:**
   - Navigations: network-first with a 3 s timeout; cache fallback on timeout, network error or a non-OK response; then the precached shell; then a 503. Navigation cache keys strip query and hash, so `?from=` / `?to=` permutations cannot grow the cache without bound.
   - `/_next/static/` and `/floors/`: cache-first, since build output is content-hashed and floor plans are static. An offline miss resolves with a 503 instead of rejecting.
   - Other requests: default browser handling (the handler returns early).
-- **Cache versioning:** caches are named `stepfree-<CACHE_VERSION>` (`stepfree-v2` today). `activate` deletes only `stepfree-*` caches that are not current - other apps on the origin keep theirs - then claims clients. Bump `CACHE_VERSION` whenever the cached shell changes meaningfully.
+- **Cache versioning:** caches are named `stepfree-<CACHE_VERSION>` (`stepfree-v3` today). `activate` deletes only `stepfree-*` caches that are not current - other apps on the origin keep theirs - then claims clients. Bump `CACHE_VERSION` whenever the cached shell changes meaningfully.
 
 ### Update flow (`components/ServiceWorkerRegister.tsx`)
 
@@ -144,13 +147,18 @@ The app ships a web manifest and a hand-written service worker; there is no PWA 
 
 ## Tests
 
-Vitest (`tests/`), 41 tests:
+Vitest (`tests/`), 68 tests across 10 files:
 
 - `graph.test.ts` - same-floor routes, cross-floor via elevator, elevator closed, stairs fallback, stairs never used in step-free mode, report-closed nodes, step text, and a full cross-check against an independent Dijkstra for every pair and option combination.
 - `map-edits.test.ts` - school validation, place CRUD, connection rules, default route ends, storage round-trip and failure handling.
 - `reports.test.ts` - report validation, storage round-trip and failure handling, id generation.
 - `url-state.test.ts` - URL parsing, round-trip and default omission.
 - `manifest.test.ts` - manifest URLs at the root, the GitHub Pages fallback, a configured base path, and the installability fields.
+- `components/route-panel.test.tsx` - route summary and steps, the no-route card and stairs button, report list and removal, endpoint warnings, blocked storage and opening the report dialog.
+- `components/school-map.test.tsx` - floor tabs, keyboard-reachable editor nodes (Enter selects, arrow keys move), and the route polyline drawn on the active floor only.
+- `components/report-dialog.test.tsx` - submit validation, kind options filtered by place type, Escape to close, and focus returning to the trigger.
+- `components/install-prompt.test.tsx` - the install button appears on `beforeinstallprompt` (including a prompt captured before mount), `prompt()` runs once and hides the button, a dismissed choice keeps it hidden until a new prompt, a failed `prompt()` does not leak an unhandled rejection, `appinstalled` hides it, the iOS Add to Home Screen hint replaces it, and nothing shows when already standalone.
+- `components/offline-indicator.test.tsx` - an empty status region while online, the connection state read on mount, wording that only promises cached routes when a service worker controls the page, and the region clearing when the browser comes back online.
 
 ## Constraints and non-goals
 

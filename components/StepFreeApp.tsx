@@ -21,7 +21,9 @@ import {
 import { loadReports, REPORTS_STORAGE_KEY, saveReports, type SchoolReport } from "@/lib/reports";
 import { parseRouteParams, toSearch } from "@/lib/url-state";
 import type { EditMode, FloorLevel, NodeKind, School } from "@/lib/types";
+import { InstallPrompt } from "./InstallPrompt";
 import { MapEditorPanel } from "./MapEditorPanel";
+import { OfflineIndicator } from "./OfflineIndicator";
 import { ReportDialog } from "./ReportDialog";
 import { RoutePanel, type QuickRoute } from "./RoutePanel";
 import { SchoolMap } from "./SchoolMap";
@@ -56,6 +58,18 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
   );
   const elevatorEdgeIds = useMemo(
     () => school.edges.filter((edge) => edge.kind === "elevator").map((edge) => edge.id),
+    [school],
+  );
+  // Each elevator is drawn once per floor, so distinct labels tell the elevators apart.
+  const elevatorLabels = useMemo(
+    () => [
+      ...new Set(
+        school.nodes
+          .filter((node) => node.kind === "elevator")
+          .map((node) => node.label.trim())
+          .filter(Boolean),
+      ),
+    ],
     [school],
   );
   const selectedNode = useMemo(
@@ -350,7 +364,7 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
 
   return (
     <div className="sheet min-h-screen">
-      <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
+      <header className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-ink text-paper">
             <Accessibility className="h-5 w-5" aria-hidden />
@@ -360,9 +374,13 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
             <p className="mt-1 text-xs text-muted">Accessible routes inside your school</p>
           </div>
         </div>
-        <span className="hidden rounded-full border border-line bg-card px-3 py-1.5 text-xs text-muted sm:block">
-          {school.name}
-        </span>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          <OfflineIndicator />
+          <InstallPrompt />
+          <span className="hidden rounded-full border border-line bg-card px-3 py-1.5 text-xs text-muted sm:block">
+            {school.name}
+          </span>
+        </div>
       </header>
 
       <main className="mx-auto grid max-w-7xl items-start gap-5 px-5 pb-10 sm:px-8 lg:grid-cols-[380px_minmax(0,1fr)]">
@@ -406,6 +424,8 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
               onOpenReport={openReport}
               onRemoveReport={removeReport}
               storageBlocked={reportsBlocked}
+              elevatorName={elevatorLabels[0] ?? "Elevator"}
+              elevatorCount={elevatorLabels.length}
             />
           )}
         </div>

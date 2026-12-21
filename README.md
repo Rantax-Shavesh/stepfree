@@ -39,7 +39,7 @@ StepFree is a web app that plans step-free routes inside a school. You pick wher
 - **Route steps and distance.** A numbered step list, total distance in meters, the number of floors, and badges for elevator or stairs use.
 - **Quick route presets.** One click for a cross-floor demo, the elevator outage, or a same-floor route - handy for trying the app without hunting through the pickers.
 - **Shareable routes.** The address bar always encodes the current route (start, destination, floor, elevator state), so a route can be sent to a classmate. **Copy link** copies it, and falls back to a selectable link field when the clipboard is unavailable.
-- **Installable, offline-ready (PWA).** A web manifest and a service worker precache the app shell, so the planner keeps working offline once it has been visited. Navigations are network-first with a cached fallback; floor plans and build assets are cache-first. The worker registers in production builds only.
+- **Installable, offline-ready (PWA).** A web manifest with SVG, PNG and maskable icons plus a service worker precache the app shell, both floor plans, and the manifest icons, so the planner keeps working offline once it has been visited. Navigations are network-first with a cached fallback; floor plans and build assets are cache-first. The worker registers in production builds only. On supported browsers an **Install app** button appears in the header, and an offline chip shows when the connection drops.
 - **Responsive layout.** The two-column desktop layout stacks on phones, and the map frames the route on small screens so it stays readable.
 - **Fictional demo school with seeded data.** The demo runs on Cedar Grove High School, a two-floor school defined in `seed/school.ts`.
 
@@ -85,7 +85,7 @@ npm run dev
 Open http://localhost:3000 in your browser.
 
 ```bash
-npm test       # run the routing tests with Vitest
+npm test       # run the test suite with Vitest
 npm run build  # production build
 ```
 
@@ -101,13 +101,16 @@ CosmoHacks2026-StepFree/
 │   └── workflows/
 │       └── deploy.yml
 ├── app/
+│   ├── apple-icon.png
 │   ├── globals.css
 │   ├── icon.svg
 │   ├── layout.tsx
 │   ├── manifest.ts
 │   └── page.tsx
 ├── components/
+│   ├── InstallPrompt.tsx
 │   ├── MapEditorPanel.tsx
+│   ├── OfflineIndicator.tsx
 │   ├── ReportDialog.tsx
 │   ├── RoutePanel.tsx
 │   ├── SchoolMap.tsx
@@ -134,6 +137,10 @@ CosmoHacks2026-StepFree/
 │   ├── floors/
 │   │   ├── floor-1.svg
 │   │   └── floor-2.svg
+│   ├── icons/
+│   │   ├── icon-192.png
+│   │   ├── icon-512.png
+│   │   └── icon-maskable-512.png
 │   └── sw.js
 ├── scripts/
 │   └── demo/
@@ -145,6 +152,12 @@ CosmoHacks2026-StepFree/
 ├── seed/
 │   └── school.ts
 ├── tests/
+│   ├── components/
+│   │   ├── install-prompt.test.tsx
+│   │   ├── offline-indicator.test.tsx
+│   │   ├── report-dialog.test.tsx
+│   │   ├── route-panel.test.tsx
+│   │   └── school-map.test.tsx
 │   ├── graph.test.ts
 │   ├── manifest.test.ts
 │   ├── map-edits.test.ts
@@ -161,7 +174,8 @@ CosmoHacks2026-StepFree/
 ├── package.json
 ├── postcss.config.mjs
 ├── tailwind.config.ts
-└── tsconfig.json
+├── tsconfig.json
+└── vitest.config.mts
 ```
 
 Generated folders (`.next/`, `out/`, `demo-out/`, `node_modules/`) are omitted.
@@ -177,8 +191,8 @@ Click **Edit map** above the floor plan to open the editor. In Select mode you c
 ## Project docs
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - graph model, A\* routing, persistence, URL state, component map and deployment.
-- [TASKS.md](TASKS.md) - backlog: done, open, blocked on owner.
-- [STATUS.md](STATUS.md) - consolidated build status for cycles 1-4.
+- [TASKS.md](TASKS.md) - backlog: done, blocked on owner.
+- [STATUS.md](STATUS.md) - consolidated build status for cycles 1-5.
 - [docs/SUBMISSION.md](docs/SUBMISSION.md) - Cosmo Hacks 2026 submission checklist.
 - [docs/WORKSHOP_BONUS.md](docs/WORKSHOP_BONUS.md) - workshop bonus recovery plan.
 - [docs/AI_USAGE.md](docs/AI_USAGE.md) - what AI tools were used and how their work was reviewed.

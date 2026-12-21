@@ -14,15 +14,13 @@ Living backlog for StepFree. Checked items are in the repo; unchecked items are 
 - [x] Copy-link button with a manual-copy fallback when the clipboard is unavailable
 - [x] Quick route presets: cross-floor demo, elevator outage, same floor
 - [x] Mobile layout: stacked panels, route framing on small screens, larger touch targets
-- [x] PWA / offline support: web manifest, service worker with app-shell precache and offline fallback, install metadata
+- [x] PWA / offline support: web manifest, service worker with app-shell precache and offline fallback, install prompt and offline indicator
 - [x] Manifest tests (`tests/manifest.test.ts`)
 - [x] Demo video with captions (`demo.mp4`, `demo.srt`)
 - [x] GitHub Pages deployment (`.github/workflows/deploy.yml`)
-- [x] 41 Vitest tests (`tests/`)
-
-## Open
-
-- [ ] Component tests for the interactive UI (routing and storage logic are covered)
+- [x] Component tests for the interactive UI (`tests/components/`; routing and storage logic were already covered)
+- [x] Explicit precache of both floor plans and the manifest icons in the service worker
+- [x] 68 Vitest tests across 10 files (`tests/`)
 
 ## Blocked on owner
 

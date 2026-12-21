@@ -236,7 +236,11 @@ export function ReportDialog({ open, places, onClose, onAdd }: ReportDialogProps
             ) : null}
           </div>
 
-          {error ? <p className="text-xs font-medium text-hazardText">{error}</p> : null}
+          {error ? (
+            <p role="alert" className="text-xs font-medium text-hazardText">
+              {error}
+            </p>
+          ) : null}
 
           <div className="flex justify-end gap-2 pt-1">
             <button

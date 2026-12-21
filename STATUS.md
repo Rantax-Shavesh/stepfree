@@ -1,43 +1,18 @@
 # StepFree build status
 
-One consolidated status for cycles 1-4 (Cosmo Hacks 2026).
+StepFree is complete through cycle 5 (Cosmo Hacks 2026): step-free A\* routing across floors, elevator outage simulation, issue reports, the map editor, shareable URLs, an installable offline PWA with an install prompt, a captioned demo video and GitHub Pages deployment. All five cycles are done, the working tree currently passes 10 test files with 68 tests, and both the local build and the GitHub Pages export build succeed.
 
-## Active agents
+## Wave stats
 
-- Router/core builder - graph model and A\* search (`lib/graph.ts`)
-- UI builder - route panel, map, editor, reports
-- PWA builder - manifest and service worker (cycle 1)
-- PWA hardening fixer - audit findings (cycle 2)
-- Docs/presentation fixer - README, ARCHITECTURE, TASKS, STATUS and screenshots (cycle 4)
-
-## Skills used
-
-- `nextjs-developer` - App Router metadata routes, client boundary discipline
-- Cold Vault `progressive-web-app` - manifest fields, service worker lifecycle, cache strategies, HTTPS/localhost guard
-- `code-documenter` - README and architecture documentation
-
-## What was built
-
-- Step-free A\* routing across floors, with elevator edges bridging floors and stairs dropped in step-free mode.
-- Elevator outage simulation and visualization: closed elevator marked on the map, warning badge, honest "no step-free route" panel with a stairs option.
-- Issue reports that close places for routing, with optional photos and browser persistence.
-- Route panel with quick route presets, copy link (with manual fallback), distance, floor and elevator/stairs badges.
-- Interactive SVG floor plan with pan/zoom, floor tabs, route overlay and report marks.
-- Map editor: add, move, connect, rename, delete, reset, JSON export and JSON import, all saved in the browser.
-- Shareable URL state for the current route.
-- PWA: `app/manifest.ts` metadata route, hand-written `public/sw.js` (app-shell precache, network-first navigation with offline fallback, cache-first build assets and floor plans, base-path aware) and `components/ServiceWorkerRegister.tsx` (production-only registration, update flow, dev cleanup).
-- Demo video with captions, GitHub Pages deploy workflow, and docs with 1920x1080 screenshots.
-
-## Verification
-
-- `npm.cmd test` - 5 files, 41 tests passing.
-- `npm.cmd run build` - passes; routes include `/manifest.webmanifest` and `/icon.svg`.
-- GitHub Pages build (`GITHUB_PAGES=true`, `NEXT_PUBLIC_BASE_PATH=/stepfree`) - passes; `out/` contains `sw.js`, `manifest.webmanifest` and `icon.svg` with `/stepfree/` URLs.
-- `node --check public/sw.js` - syntax OK.
-- Screenshots captured against the running dev server at 1920x1080: `docs/screenshots/route.png`, `outage.png`, `editor.png`.
+| Cycle | Builder | Skills used | What changed | Verification | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | PWA builder | `nextjs-developer`, Cold Vault `progressive-web-app` | Web manifest metadata route (`app/manifest.ts`), hand-written `public/sw.js` (app-shell precache, network-first navigation with offline fallback, cache-first build assets and floor plans, base-path aware) and `components/ServiceWorkerRegister.tsx` (production-only registration, update flow, dev cleanup). | `npm.cmd test`, `npm.cmd run build`; `/manifest.webmanifest` emitted by the export. | Done |
+| 2 | PWA hardening fixer | Cold Vault `progressive-web-app` | Hardened the worker against the audit findings: navigation cache keys strip query/hash, network timeout with cache fallback, 503 instead of a rejected `respondWith`, `activate` deletes only `stepfree-*` caches, and the base path is derived from the registration scope rather than hard-coded. | `node --check public/sw.js`, `npm.cmd test`, Pages export build. | Done |
+| 3 | UI builder | `nextjs-developer`, `frontend-design` | UX upgrades: quick route presets, copy link with a manual-copy fallback, elevator outage visualization with the honest "no step-free route" panel, and the mobile layout (stacked panels, route framing, larger touch targets). | `npm.cmd test`, `npm.cmd run build`. | Done |
+| 4 | Docs/presentation fixer | `code-documenter` | README, ARCHITECTURE, TASKS and STATUS rewritten to match the code, 1920x1080 screenshots (`docs/screenshots/`), and the captioned demo video (`demo.mp4`, `demo.srt`). | Relative links checked; `npm.cmd test` (5 files, 41 tests); screenshots captured at 1920x1080. | Done |
+| 5 | Install/offline UX builder | `nextjs-developer`, Cold Vault `progressive-web-app`, `frontend-design` | Rasterized the app mark into PNG icons (`public/icons/icon-192.png`, `icon-512.png`, maskable `icon-maskable-512.png`, plus `app/apple-icon.png` 180x180), listed them in `app/manifest.ts` with iOS `appleWebApp` metadata, mounted `InstallPrompt` (beforeinstallprompt, hidden when standalone or dismissed) and `OfflineIndicator` ("Offline - routes still work") in the header, added component tests, and made `sw.js` precache both floor plans and the manifest icons explicitly. | `npm.cmd test` (10 files, 68 tests), `npm.cmd run build`, Pages export build; PNG dimensions checked; Playwright header checks for online, offline and installable states. | Done |
 
 ## Next targets
 
 - Check the service worker in a browser on the deployed URL: install, offline reload and the update flow (the PWA is in the repo; it is live only after the next Pages deploy).
-- Component tests for the interactive UI.
 - Owner actions: upload the demo video to YouTube, submit on Devpost, submit workshop attendance forms.

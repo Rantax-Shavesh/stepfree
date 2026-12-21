@@ -34,6 +34,10 @@ interface RoutePanelProps {
   onOpenReport: () => void;
   onRemoveReport: (id: string) => void;
   storageBlocked: boolean;
+  /** Label of the first elevator in the school; falls back to the school data, then "Elevator". */
+  elevatorName?: string;
+  /** Number of distinct elevators, used to keep the outage copy grammatical. */
+  elevatorCount?: number;
 }
 
 function Toggle({
@@ -87,6 +91,8 @@ export function RoutePanel({
   onOpenReport,
   onRemoveReport,
   storageBlocked,
+  elevatorName,
+  elevatorCount,
 }: RoutePanelProps) {
   const grouped = school.floors.map((floor) => ({
     floor,
@@ -94,6 +100,25 @@ export function RoutePanel({
       .filter((place) => place.floor === floor.level)
       .sort((a, b) => a.label.localeCompare(b.label)),
   }));
+
+  // Same floors can show the same elevator twice, so distinct labels count the elevators.
+  const elevatorLabels = [
+    ...new Set(
+      school.nodes
+        .filter((node) => node.kind === "elevator")
+        .map((node) => node.label.trim())
+        .filter(Boolean),
+    ),
+  ];
+  const resolvedElevatorName = elevatorName ?? elevatorLabels[0] ?? "Elevator";
+  const resolvedElevatorCount = elevatorCount ?? elevatorLabels.length;
+  const elevatorIsPlural = resolvedElevatorCount > 1;
+  const elevatorOutLabel = elevatorIsPlural
+    ? "Elevators are out of service"
+    : `${resolvedElevatorName} is out of service`;
+  const elevatorOutHint = elevatorIsPlural
+    ? "Try the route again with the elevators closed"
+    : "Try the route again with the elevator closed";
 
   const placeLabel = new Map(places.map((place) => [place.id, place.label]));
   const endpointReport = reports.find((report) => report.nodeId === fromId || report.nodeId === toId);
@@ -199,8 +224,8 @@ export function RoutePanel({
           onChange={onAvoidStairsChange}
         />
         <Toggle
-          label="Elevator A is out of service"
-          hint="Try the route again with the elevator closed"
+          label={elevatorOutLabel}
+          hint={elevatorOutHint}
           checked={elevatorOut}
           onChange={onElevatorOutChange}
         />
@@ -233,7 +258,7 @@ export function RoutePanel({
               </span>
               {route.usesElevator ? (
                 <span className="rounded-full bg-lift/10 px-2.5 py-1 text-xs font-medium text-lift">
-                  Elevator A
+                  {elevatorIsPlural ? "Elevator" : resolvedElevatorName}
                 </span>
               ) : null}
               {route.usesStairs ? (
