@@ -5,6 +5,15 @@ import { useState } from "react";
 import { reportKindLabels, type SchoolReport } from "@/lib/reports";
 import type { RouteResult, School, SchoolNode } from "@/lib/types";
 
+export interface QuickRoute {
+  id: string;
+  label: string;
+  fromId: string;
+  toId: string;
+  avoidStairs: boolean;
+  elevatorOut: boolean;
+}
+
 interface RoutePanelProps {
   school: School;
   places: SchoolNode[];
@@ -19,6 +28,8 @@ interface RoutePanelProps {
   onElevatorOutChange: (value: boolean) => void;
   route: RouteResult | null;
   onShowStairsRoute: () => void;
+  quickRoutes: QuickRoute[];
+  onApplyQuickRoute: (preset: QuickRoute) => void;
   reports: SchoolReport[];
   onOpenReport: () => void;
   onRemoveReport: (id: string) => void;
@@ -70,6 +81,8 @@ export function RoutePanel({
   onElevatorOutChange,
   route,
   onShowStairsRoute,
+  quickRoutes,
+  onApplyQuickRoute,
   reports,
   onOpenReport,
   onRemoveReport,
@@ -84,15 +97,19 @@ export function RoutePanel({
 
   const placeLabel = new Map(places.map((place) => [place.id, place.label]));
   const endpointReport = reports.find((report) => report.nodeId === fromId || report.nodeId === toId);
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const [shareUrl, setShareUrl] = useState("");
 
   async function copyLink() {
+    const url = window.location.href;
     try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(url);
+      setCopyState("copied");
+      window.setTimeout(() => setCopyState("idle"), 2000);
     } catch {
-      setCopied(false);
+      setShareUrl(url);
+      setCopyState("failed");
     }
   }
 
@@ -105,6 +122,21 @@ export function RoutePanel({
       <p className="mt-1 text-sm text-muted">
         Pick where you are and where you are going. Stairs are skipped by default.
       </p>
+
+      {quickRoutes.length > 0 ? (
+        <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Quick routes">
+          {quickRoutes.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => onApplyQuickRoute(preset)}
+              className="rounded-full border border-line bg-paper px-2.5 py-1 text-[11px] font-medium text-muted transition hover:border-route/40 hover:bg-route/5 hover:text-route"
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <div className="mt-4 space-y-3">
         <div>
@@ -214,14 +246,39 @@ export function RoutePanel({
                 onClick={() => void copyLink()}
                 className="ml-auto flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted transition hover:border-ink/30 hover:text-ink"
               >
-                {copied ? (
+                {copyState === "copied" ? (
                   <Check className="h-3 w-3" aria-hidden />
+                ) : copyState === "failed" ? (
+                  <TriangleAlert className="h-3 w-3 text-hazardText" aria-hidden />
                 ) : (
                   <Link2 className="h-3 w-3" aria-hidden />
                 )}
-                {copied ? "Copied" : "Copy link"}
+                {copyState === "copied" ? "Copied" : copyState === "failed" ? "Copy failed" : "Copy link"}
               </button>
+              <span role="status" className="sr-only">
+                {copyState === "copied"
+                  ? "Route link copied to the clipboard"
+                  : copyState === "failed"
+                    ? "Copy failed. The link is shown below and can be selected manually."
+                    : ""}
+              </span>
             </div>
+
+            {copyState === "failed" ? (
+              <div className="mt-2 rounded-xl border border-hazard/30 bg-hazard/5 p-3">
+                <p className="text-xs font-medium text-hazardText">
+                  Copy failed - select the link below and copy it manually.
+                </p>
+                <input
+                  readOnly
+                  value={shareUrl}
+                  aria-label="Route link"
+                  onFocus={(event) => event.currentTarget.select()}
+                  onClick={(event) => event.currentTarget.select()}
+                  className="mt-1.5 w-full rounded-lg border border-line bg-card px-2 py-1.5 text-xs text-ink"
+                />
+              </div>
+            ) : null}
 
             <ol className="mt-4 max-h-56 space-y-3 overflow-y-auto pr-1 lg:max-h-none lg:overflow-visible">
               {route.steps.map((step, index) => (

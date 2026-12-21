@@ -4,6 +4,17 @@ Accessible routes inside your school.
 
 Live demo: https://rantax-shavesh.github.io/stepfree/ · Repository: https://github.com/Rantax-Shavesh/stepfree
 
+## Screenshots
+
+![Cross-floor step-free route from Science Lab 101 to Room 211](docs/screenshots/route.png)
+*A cross-floor step-free route: Science Lab 101 to Room 211 via Elevator A.*
+
+![Elevator outage state](docs/screenshots/outage.png)
+*Elevator A out of service: the elevator is marked closed and the panel explains that no step-free route remains.*
+
+![Map editor](docs/screenshots/editor.png)
+*The map editor: rename a place, change its type, manage its connections, and import or export the school as JSON.*
+
 ## The problem
 
 Schools are built around stairs. Students on crutches or in wheelchairs, visitors, and staff who cannot take stairs have no reliable way to find a step-free path through the building. A floor plan shows rooms, not routes, and a single elevator outage can turn a normal trip into a dead end.
@@ -23,10 +34,13 @@ StepFree is a web app that plans step-free routes inside a school. You pick wher
 - **Step-free A\* routing across floors.** Stairs are skipped by default, and the route can cross between floors through the elevator.
 - **Elevator outage simulation.** The "Elevator A is out of service" toggle closes the elevator edge and re-runs the route. If no step-free route remains, the app says so and offers the stairs route instead.
 - **Issue reports.** Report a broken elevator, blocked ramp, closed entrance, or another problem. Reported places are avoided when routing, marked on the map, and stored in the browser.
-- **Map editor.** Add places, drag them, connect them, rename or delete them, and export the edited school as JSON. Edits are saved in the browser.
+- **Map editor.** Add places, drag them, connect them, rename or delete them, and export the edited school as JSON - or import a previously exported JSON back into the editor. Edits are saved in the browser.
 - **Interactive, zoomable floor plan.** Zoom with the buttons or the mouse wheel, pan by dragging, switch floors, and see the route overlaid on the plan.
 - **Route steps and distance.** A numbered step list, total distance in meters, the number of floors, and badges for elevator or stairs use.
-- **Shareable routes.** The address bar always encodes the current route (start, destination, floor, elevator state), so a route can be sent to a classmate.
+- **Quick route presets.** One click for a cross-floor demo, the elevator outage, or a same-floor route - handy for trying the app without hunting through the pickers.
+- **Shareable routes.** The address bar always encodes the current route (start, destination, floor, elevator state), so a route can be sent to a classmate. **Copy link** copies it, and falls back to a selectable link field when the clipboard is unavailable.
+- **Installable, offline-ready (PWA).** A web manifest and a service worker precache the app shell, so the planner keeps working offline once it has been visited. Navigations are network-first with a cached fallback; floor plans and build assets are cache-first. The worker registers in production builds only.
+- **Responsive layout.** The two-column desktop layout stacks on phones, and the map frames the route on small screens so it stays readable.
 - **Fictional demo school with seeded data.** The demo runs on Cedar Grove High School, a two-floor school defined in `seed/school.ts`.
 
 ## How it works
@@ -49,6 +63,8 @@ Stairs edges are marked `accessible: false`, so step-free mode drops them along 
 - `h` is the straight-line distance to the destination on the same floor, plus a small per-floor term for floor changes, so it never overestimates the real cost.
 - The search expands the cheapest node, stops when it pops the destination, and rebuilds the path from the came-from map.
 - The path is then turned into numbered steps: start, elevator or ramp cues, floor changes, and arrival.
+
+For persistence, URL state, the component map and deployment, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Tech stack
 
@@ -81,39 +97,66 @@ A 2-minute narrated walkthrough with burned-in captions is included in the repo:
 
 ```
 CosmoHacks2026-StepFree/
+├── .github/
+│   └── workflows/
+│       └── deploy.yml
 ├── app/
 │   ├── globals.css
 │   ├── icon.svg
 │   ├── layout.tsx
+│   ├── manifest.ts
 │   └── page.tsx
 ├── components/
 │   ├── MapEditorPanel.tsx
 │   ├── ReportDialog.tsx
 │   ├── RoutePanel.tsx
 │   ├── SchoolMap.tsx
+│   ├── ServiceWorkerRegister.tsx
 │   └── StepFreeApp.tsx
 ├── docs/
+│   ├── screenshots/
+│   │   ├── editor.png
+│   │   ├── outage.png
+│   │   └── route.png
 │   ├── AI_USAGE.md
+│   ├── ARCHITECTURE.md
 │   ├── DEMO_SCRIPT.md
 │   ├── DEVPOST.md
-│   └── SUBMISSION.md
+│   ├── SUBMISSION.md
+│   └── WORKSHOP_BONUS.md
 ├── lib/
 │   ├── graph.ts
 │   ├── map-edits.ts
 │   ├── reports.ts
-│   └── types.ts
+│   ├── types.ts
+│   └── url-state.ts
 ├── public/
-│   └── floors/
-│       ├── floor-1.svg
-│       └── floor-2.svg
+│   ├── floors/
+│   │   ├── floor-1.svg
+│   │   └── floor-2.svg
+│   └── sw.js
+├── scripts/
+│   └── demo/
+│       ├── assemble.mjs
+│       ├── capture.cjs
+│       ├── captions.mjs
+│       ├── make-audio.mjs
+│       └── segments.json
 ├── seed/
 │   └── school.ts
 ├── tests/
 │   ├── graph.test.ts
+│   ├── manifest.test.ts
 │   ├── map-edits.test.ts
-│   └── reports.test.ts
+│   ├── reports.test.ts
+│   └── url-state.test.ts
+├── demo.mp4
+├── demo.srt
 ├── LICENSE
 ├── README.md
+├── STATUS.md
+├── TASKS.md
+├── next-env.d.ts
 ├── next.config.mjs
 ├── package.json
 ├── postcss.config.mjs
@@ -121,10 +164,21 @@ CosmoHacks2026-StepFree/
 └── tsconfig.json
 ```
 
+Generated folders (`.next/`, `out/`, `demo-out/`, `node_modules/`) are omitted.
+
 ## Demo data
 
 Cedar Grove High School is a fictional two-floor school. Its rooms, connections, and floor plans are made up for the demo and do not describe a real building. To try StepFree on another school, replace the seeded data in `seed/school.ts` with that school's places and connections.
 
 ## Editing the map
 
-Click **Edit map** above the floor plan to open the editor. In Select mode you can drag places and edit their name, type, and connections in the panel. Add place mode drops a new place wherever you click, and Connect mode links two places (across floors only through the elevator or the stairs). Edits are saved in this browser, and Export JSON downloads the current school so it can replace the seed data.
+Click **Edit map** above the floor plan to open the editor. In Select mode you can drag places and edit their name, type, and connections in the panel. Add place mode drops a new place wherever you click, and Connect mode links two places (across floors only through the elevator or the stairs). Edits are saved in this browser; **Export JSON** downloads the current school and **Import JSON** loads an exported school back in, so an edited map can replace the seed data.
+
+## Project docs
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - graph model, A\* routing, persistence, URL state, component map and deployment.
+- [TASKS.md](TASKS.md) - backlog: done, open, blocked on owner.
+- [STATUS.md](STATUS.md) - consolidated build status for cycles 1-4.
+- [docs/SUBMISSION.md](docs/SUBMISSION.md) - Cosmo Hacks 2026 submission checklist.
+- [docs/WORKSHOP_BONUS.md](docs/WORKSHOP_BONUS.md) - workshop bonus recovery plan.
+- [docs/AI_USAGE.md](docs/AI_USAGE.md) - what AI tools were used and how their work was reviewed.

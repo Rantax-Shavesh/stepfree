@@ -7,9 +7,11 @@ import {
   MousePointer2,
   RotateCcw,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { useState } from "react";
+import { isSchool } from "@/lib/map-edits";
 import type { EditMode, NodeKind, School, SchoolNode } from "@/lib/types";
 
 const kindLabels: Record<NodeKind, string> = {
@@ -46,6 +48,7 @@ interface MapEditorPanelProps {
   onCancelConnect: () => void;
   onReset: () => void;
   onExport: () => void;
+  onImportSchool: (school: School) => void;
 }
 
 export function MapEditorPanel({
@@ -63,14 +66,42 @@ export function MapEditorPanel({
   onCancelConnect,
   onReset,
   onExport,
+  onImportSchool,
 }: MapEditorPanelProps) {
   const [confirmReset, setConfirmReset] = useState(false);
+  const [importMessage, setImportMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(
+    null,
+  );
   const nodeById = new Map(school.nodes.map((node) => [node.id, node]));
   const selectedEdges = selectedNode
     ? school.edges.filter((edge) => edge.from === selectedNode.id || edge.to === selectedNode.id)
     : [];
 
   const activeMode = modes.find((mode) => mode.id === editMode) ?? modes[0];
+
+  async function handleImportFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setImportMessage(null);
+    try {
+      const parsed: unknown = JSON.parse(await file.text());
+      if (!isSchool(parsed) || parsed.floors.length === 0 || parsed.nodes.length === 0) {
+        setImportMessage({
+          tone: "error",
+          text: "That file is not a valid school map. Import the JSON exported from this editor.",
+        });
+        return;
+      }
+      onImportSchool(parsed);
+      setImportMessage({ tone: "ok", text: `Loaded ${parsed.name} - ${parsed.nodes.length} places.` });
+    } catch {
+      setImportMessage({
+        tone: "error",
+        text: "Could not read that file. Import the JSON exported from this editor.",
+      });
+    }
+  }
 
   return (
     <section className="rounded-2xl border border-line bg-card p-5 shadow-soft">
@@ -230,23 +261,50 @@ export function MapEditorPanel({
         </span>
       </div>
 
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3 grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={onExport}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-line px-3 py-2 text-xs font-medium text-muted transition hover:border-ink/30 hover:text-ink"
+          className="flex items-center justify-center gap-1.5 rounded-xl border border-line px-3 py-2 text-xs font-medium text-muted transition hover:border-ink/30 hover:text-ink"
         >
           <Download className="h-3.5 w-3.5" aria-hidden />
           Export JSON
         </button>
+        <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-line px-3 py-2 text-xs font-medium text-muted transition hover:border-ink/30 hover:text-ink focus-within:ring-2 focus-within:ring-route/40">
+          <Upload className="h-3.5 w-3.5" aria-hidden />
+          Import JSON
+          <input
+            type="file"
+            accept=".json,application/json"
+            onChange={(event) => void handleImportFile(event)}
+            className="sr-only"
+          />
+        </label>
+      </div>
+
+      {importMessage ? (
+        <p
+          role={importMessage.tone === "error" ? "alert" : "status"}
+          className={`mt-2 rounded-xl border px-3 py-2 text-xs font-medium ${
+            importMessage.tone === "error"
+              ? "border-hazard/30 bg-hazard/5 text-hazardText"
+              : "border-route/30 bg-route/5 text-route"
+          }`}
+        >
+          {importMessage.text}
+        </p>
+      ) : null}
+
+      <div className="mt-2">
         {confirmReset ? (
           <button
             type="button"
             onClick={() => {
               onReset();
               setConfirmReset(false);
+              setImportMessage(null);
             }}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-hazard px-3 py-2 text-xs font-medium text-white transition hover:bg-hazard/90"
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-hazard px-3 py-2 text-xs font-medium text-white transition hover:bg-hazard/90"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden />
             Really reset?
@@ -255,7 +313,7 @@ export function MapEditorPanel({
           <button
             type="button"
             onClick={() => setConfirmReset(true)}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-line px-3 py-2 text-xs font-medium text-muted transition hover:border-ink/30 hover:text-ink"
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-line px-3 py-2 text-xs font-medium text-muted transition hover:border-ink/30 hover:text-ink"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden />
             Reset to demo

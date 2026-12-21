@@ -23,7 +23,7 @@ import { parseRouteParams, toSearch } from "@/lib/url-state";
 import type { EditMode, FloorLevel, NodeKind, School } from "@/lib/types";
 import { MapEditorPanel } from "./MapEditorPanel";
 import { ReportDialog } from "./ReportDialog";
-import { RoutePanel } from "./RoutePanel";
+import { RoutePanel, type QuickRoute } from "./RoutePanel";
 import { SchoolMap } from "./SchoolMap";
 
 export function StepFreeApp({ school: initialSchool }: { school: School }) {
@@ -62,6 +62,36 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
     () => school.nodes.find((node) => node.id === selectedNodeId) ?? null,
     [school, selectedNodeId],
   );
+
+  const quickRoutes = useMemo<QuickRoute[]>(() => {
+    const ids = new Set(school.nodes.map((node) => node.id));
+    return [
+      {
+        id: "cross-floor",
+        label: "Cross-floor demo",
+        fromId: "f1-lab",
+        toId: "f2-211",
+        avoidStairs: true,
+        elevatorOut: false,
+      },
+      {
+        id: "elevator-outage",
+        label: "Elevator outage",
+        fromId: "f1-lab",
+        toId: "f2-211",
+        avoidStairs: true,
+        elevatorOut: true,
+      },
+      {
+        id: "same-floor",
+        label: "Same floor",
+        fromId: "f1-office",
+        toId: "f1-library",
+        avoidStairs: true,
+        elevatorOut: false,
+      },
+    ].filter((preset) => ids.has(preset.fromId) && ids.has(preset.toId));
+  }, [school]);
 
   // Restore the edited school from this browser, if one was saved.
   useEffect(() => {
@@ -164,6 +194,20 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
     const node = school.nodes.find((place) => place.id === toId);
     if (node) setActiveFloor(node.floor);
   }, [fromId, toId, school]);
+
+  const applyQuickRoute = useCallback(
+    (preset: QuickRoute) => {
+      const fromNode = school.nodes.find((node) => node.id === preset.fromId);
+      const toNode = school.nodes.find((node) => node.id === preset.toId);
+      if (!fromNode || !toNode) return;
+      setFromId(preset.fromId);
+      setToId(preset.toId);
+      setAvoidStairs(preset.avoidStairs);
+      setElevatorOut(preset.elevatorOut);
+      setActiveFloor(fromNode.floor);
+    },
+    [school],
+  );
 
   const openReport = useCallback(() => setReportOpen(true), []);
   const closeReport = useCallback(() => setReportOpen(false), []);
@@ -292,6 +336,18 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
     downloadSchool(school);
   }
 
+  function handleImportSchool(imported: School) {
+    setSchool(imported);
+    const ends = defaultRouteEnds(imported);
+    setFromId(ends.fromId);
+    setToId(ends.toId);
+    setSelectedNodeId(null);
+    setConnectFromId(null);
+    setConnectError(null);
+    const fromNode = imported.nodes.find((node) => node.id === ends.fromId);
+    if (fromNode) setActiveFloor(fromNode.floor);
+  }
+
   return (
     <div className="sheet min-h-screen">
       <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
@@ -310,63 +366,71 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
       </header>
 
       <main className="mx-auto grid max-w-7xl items-start gap-5 px-5 pb-10 sm:px-8 lg:grid-cols-[380px_minmax(0,1fr)]">
-        {editing ? (
-          <MapEditorPanel
+        <div className="order-2 min-w-0 lg:order-1">
+          {editing ? (
+            <MapEditorPanel
+              school={school}
+              editMode={editMode}
+              onEditModeChange={handleEditModeChange}
+              selectedNode={selectedNode}
+              connectFromId={connectFromId}
+              connectError={connectError}
+              storageStatus={storageStatus}
+              onRename={handleRename}
+              onKindChange={handleKindChange}
+              onDeleteNode={handleDeleteNode}
+              onDeleteEdge={handleDeleteEdge}
+              onCancelConnect={() => setConnectFromId(null)}
+              onReset={handleReset}
+              onExport={handleExport}
+              onImportSchool={handleImportSchool}
+            />
+          ) : (
+            <RoutePanel
+              school={school}
+              places={places}
+              fromId={fromId}
+              toId={toId}
+              onFromChange={handleFromChange}
+              onToChange={setToId}
+              onSwap={swap}
+              avoidStairs={avoidStairs}
+              onAvoidStairsChange={setAvoidStairs}
+              elevatorOut={elevatorOut}
+              onElevatorOutChange={setElevatorOut}
+              route={route}
+              onShowStairsRoute={() => setAvoidStairs(false)}
+              quickRoutes={quickRoutes}
+              onApplyQuickRoute={applyQuickRoute}
+              reports={activeReports}
+              onOpenReport={openReport}
+              onRemoveReport={removeReport}
+              storageBlocked={reportsBlocked}
+            />
+          )}
+        </div>
+
+        <div className="order-1 min-w-0 lg:order-2">
+          <SchoolMap
             school={school}
-            editMode={editMode}
-            onEditModeChange={handleEditModeChange}
-            selectedNode={selectedNode}
-            connectFromId={connectFromId}
-            connectError={connectError}
-            storageStatus={storageStatus}
-            onRename={handleRename}
-            onKindChange={handleKindChange}
-            onDeleteNode={handleDeleteNode}
-            onDeleteEdge={handleDeleteEdge}
-            onCancelConnect={() => setConnectFromId(null)}
-            onReset={handleReset}
-            onExport={handleExport}
-          />
-        ) : (
-          <RoutePanel
-            school={school}
-            places={places}
+            activeFloor={activeFloor}
+            onFloorChange={setActiveFloor}
+            route={route}
             fromId={fromId}
             toId={toId}
-            onFromChange={handleFromChange}
-            onToChange={setToId}
-            onSwap={swap}
-            avoidStairs={avoidStairs}
-            onAvoidStairsChange={setAvoidStairs}
+            reportNodeIds={activeReports.map((report) => report.nodeId)}
             elevatorOut={elevatorOut}
-            onElevatorOutChange={setElevatorOut}
-            route={route}
-            onShowStairsRoute={() => setAvoidStairs(false)}
-            reports={activeReports}
-            onOpenReport={openReport}
-            onRemoveReport={removeReport}
-            storageBlocked={reportsBlocked}
+            editing={editing}
+            editMode={editMode}
+            selectedNodeId={selectedNodeId}
+            connectFromId={connectFromId}
+            onToggleEdit={toggleEdit}
+            onMapClick={handleMapClick}
+            onBackgroundClick={() => setSelectedNodeId(null)}
+            onNodeClick={handleNodeClick}
+            onNodeMove={handleNodeMove}
           />
-        )}
-
-        <SchoolMap
-          school={school}
-          activeFloor={activeFloor}
-          onFloorChange={setActiveFloor}
-          route={route}
-          fromId={fromId}
-          toId={toId}
-          reportNodeIds={activeReports.map((report) => report.nodeId)}
-          editing={editing}
-          editMode={editMode}
-          selectedNodeId={selectedNodeId}
-          connectFromId={connectFromId}
-          onToggleEdit={toggleEdit}
-          onMapClick={handleMapClick}
-          onBackgroundClick={() => setSelectedNodeId(null)}
-          onNodeClick={handleNodeClick}
-          onNodeMove={handleNodeMove}
-        />
+        </div>
       </main>
 
       <footer className="mx-auto max-w-7xl px-5 pb-8 text-xs text-muted sm:px-8">

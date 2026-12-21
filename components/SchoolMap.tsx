@@ -1,6 +1,6 @@
 "use client";
 
-import { Maximize2, Minus, Pencil, Plus } from "lucide-react";
+import { Maximize2, Minus, Pencil, Plus, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EditMode, FloorLevel, NodeKind, RouteResult, School, SchoolNode } from "@/lib/types";
 
@@ -40,6 +40,7 @@ interface SchoolMapProps {
   fromId: string;
   toId: string;
   reportNodeIds: string[];
+  elevatorOut?: boolean;
   editing?: boolean;
   editMode?: EditMode;
   selectedNodeId?: string | null;
@@ -59,6 +60,7 @@ export function SchoolMap({
   fromId,
   toId,
   reportNodeIds,
+  elevatorOut = false,
   editing = false,
   editMode = "select",
   selectedNodeId = null,
@@ -100,6 +102,7 @@ export function SchoolMap({
   const routeNodes = route?.path.filter((node) => node.floor === activeFloor) ?? [];
   const routePoints = routeNodes.map((node) => `${node.x},${node.y}`).join(" ");
   const routeKey = route ? route.path.map((node) => node.id).join("-") : "none";
+  const routeStroke = route?.usesStairs ? "#C4531D" : "#0B7A55";
 
   const zoomAt = useCallback((factor: number, cx?: number, cy?: number) => {
     setView((current) => {
@@ -145,6 +148,42 @@ export function SchoolMap({
     svg.addEventListener("wheel", onWheel, { passive: false });
     return () => svg.removeEventListener("wheel", onWheel);
   }, []);
+
+  // On phones the full plan is too small to read, so frame the route when it changes.
+  // Desktop keeps the full view.
+  const lastFitKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (!route || route.path.length === 0) return;
+    const svg = svgRef.current;
+    if (!svg || !window.matchMedia("(max-width: 1023px)").matches) return;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+
+    const nodes = route.path.filter((node) => node.floor === activeFloor);
+    if (nodes.length === 0) return;
+    const key = `${routeKey}-${activeFloor}`;
+    if (lastFitKey.current === key) return;
+    lastFitKey.current = key;
+
+    const minX = Math.min(...nodes.map((node) => node.x));
+    const maxX = Math.max(...nodes.map((node) => node.x));
+    const minY = Math.min(...nodes.map((node) => node.y));
+    const maxY = Math.max(...nodes.map((node) => node.y));
+    const pad = 70;
+    let w = Math.max(maxX - minX + pad * 2, MIN_W);
+    let h = Math.max(maxY - minY + pad * 2, 200);
+    const aspect = rect.width / rect.height;
+    if (w / h < aspect) w = h * aspect;
+    else h = w / aspect;
+    if (w > MAX_W) {
+      const scale = MAX_W / w;
+      w *= scale;
+      h *= scale;
+    }
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    setView({ x: cx - w / 2, y: cy - h / 2, w, h });
+  }, [route, routeKey, activeFloor]);
 
   function handlePointerDown(event: React.PointerEvent<SVGSVGElement>) {
     if (event.button !== 0) return;
@@ -277,6 +316,12 @@ export function SchoolMap({
         </div>
 
         <div className="flex items-center gap-1">
+          {elevatorOut ? (
+            <span className="mr-1 flex items-center gap-1 rounded-full border border-hazard/40 bg-hazard/10 px-2.5 py-1 text-[11px] font-semibold text-hazardText">
+              <TriangleAlert className="h-3 w-3" aria-hidden />
+              Elevator closed
+            </span>
+          ) : null}
           {onToggleEdit ? (
             <button
               type="button"
@@ -326,7 +371,7 @@ export function SchoolMap({
           viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
           role={editing ? "group" : "img"}
           aria-label={`${floor.name} floor plan of ${school.name}`}
-          className={`block h-[420px] w-full select-none sm:h-[520px] lg:h-[640px] ${
+          className={`block w-full select-none h-[56dvh] min-h-[360px] sm:h-[520px] lg:h-[640px] ${
             editing ? "touch-none" : "touch-pan-y touch-pinch-zoom"
           } ${
             editing && editMode === "add"
@@ -345,6 +390,7 @@ export function SchoolMap({
             const to = nodeById.get(edge.to);
             if (!from || !to) return null;
             const stairs = edge.kind === "stairs";
+            const cut = elevatorOut && (from.kind === "elevator" || to.kind === "elevator");
             return (
               <line
                 key={edge.id}
@@ -352,11 +398,11 @@ export function SchoolMap({
                 y1={from.y}
                 x2={to.x}
                 y2={to.y}
-                stroke={stairs ? "#A3AAA5" : "#C9D2CB"}
-                strokeWidth={stairs ? 4 : 6}
+                stroke={cut ? "#C4531D" : stairs ? "#A3AAA5" : "#C9D2CB"}
+                strokeWidth={cut ? 5 : stairs ? 4 : 6}
                 strokeLinecap="round"
-                strokeDasharray={stairs ? "6 6" : undefined}
-                opacity={0.55}
+                strokeDasharray={cut ? "8 5" : stairs ? "6 6" : undefined}
+                opacity={cut ? 0.9 : 0.55}
               />
             );
           })}
@@ -376,7 +422,7 @@ export function SchoolMap({
                 key={routeKey}
                 points={routePoints}
                 fill="none"
-                stroke="#0B7A55"
+                stroke={routeStroke}
                 strokeWidth={7}
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -441,7 +487,11 @@ export function SchoolMap({
                   />
                 ) : null}
                 {editing ? (
-                  <circle cx={node.x} cy={node.y} r={16} fill="transparent" />
+                  <>
+                    {/* Larger transparent hit area on phones; same target as before from sm up. */}
+                    <circle cx={node.x} cy={node.y} r={34} fill="transparent" className="sm:hidden" />
+                    <circle cx={node.x} cy={node.y} r={16} fill="transparent" className="hidden sm:block" />
+                  </>
                 ) : null}
                 <circle
                   cx={node.x}
@@ -451,18 +501,44 @@ export function SchoolMap({
                   stroke={isHallway ? "none" : "#FFFFFF"}
                   strokeWidth={isHallway ? 0 : 2.5}
                 />
+                {elevatorOut && node.kind === "elevator" ? (
+                  <g aria-hidden>
+                    <circle
+                      cx={node.x}
+                      cy={node.y}
+                      r={14}
+                      fill="#C4531D"
+                      fillOpacity={0.08}
+                      stroke="#C4531D"
+                      strokeWidth={2.5}
+                      strokeDasharray="4 2.5"
+                    />
+                    <path
+                      d={`M${node.x - 5.5} ${node.y - 5.5}L${node.x + 5.5} ${node.y + 5.5}M${node.x + 5.5} ${node.y - 5.5}L${node.x - 5.5} ${node.y + 5.5}`}
+                      stroke="#FFFFFF"
+                      strokeWidth={5}
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d={`M${node.x - 5.5} ${node.y - 5.5}L${node.x + 5.5} ${node.y + 5.5}M${node.x + 5.5} ${node.y - 5.5}L${node.x - 5.5} ${node.y + 5.5}`}
+                      stroke="#C4531D"
+                      strokeWidth={2.5}
+                      strokeLinecap="round"
+                    />
+                  </g>
+                ) : null}
                 {!isHallway ? (
                   <text
                     x={node.x}
                     y={labelAbove ? node.y - 16 : node.y + 23}
                     textAnchor="middle"
-                    fontSize={15}
                     fontWeight={500}
                     fill="#13251E"
                     stroke="#FFFFFF"
                     strokeWidth={4}
                     paintOrder="stroke"
                     strokeLinejoin="round"
+                    className="text-[19px] sm:text-[15px]"
                   >
                     {node.label}
                   </text>
@@ -499,9 +575,34 @@ export function SchoolMap({
             Reported
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="inline-block h-0.5 w-4 rounded-full bg-route" />
-            Route
+            <span
+              className="inline-block h-0.5 w-4 rounded-full"
+              style={{ backgroundColor: routeStroke }}
+            />
+            {route?.usesStairs ? "Stairs route" : "Route"}
           </span>
+          {elevatorOut ? (
+            <span className="flex items-center gap-1.5">
+              <svg viewBox="0 0 12 12" className="h-3 w-3 text-hazard" aria-hidden>
+                <circle
+                  cx="6"
+                  cy="6"
+                  r="5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeDasharray="2 1.5"
+                />
+                <path
+                  d="M3.5 3.5l5 5M8.5 3.5l-5 5"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+              Elevator closed
+            </span>
+          ) : null}
         </div>
       </div>
     </section>
