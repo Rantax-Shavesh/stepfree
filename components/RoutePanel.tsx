@@ -1,9 +1,14 @@
 "use client";
 
-import { ArrowDownUp, Check, Link2, Plus, TriangleAlert, X } from "lucide-react";
-import { useState } from "react";
+import { ArrowDownUp, Check, Link2, Plus, Printer, TriangleAlert, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { BASE_PATH } from "@/lib/base-path";
 import { reportKindLabels, type SchoolReport } from "@/lib/reports";
+import { routeUrl } from "@/lib/share-url";
 import type { RouteResult, School, SchoolNode } from "@/lib/types";
+import type { RouteParams } from "@/lib/url-state";
+import { PrintPortal } from "./PrintPortal";
+import { QrCode } from "./QrCode";
 
 export interface QuickRoute {
   id: string;
@@ -41,6 +46,8 @@ interface RoutePanelProps {
   onOpenReport: () => void;
   onRemoveReport: (id: string) => void;
   storageBlocked: boolean;
+  /** URL state of the current route, shared by the copy link and the print card. */
+  shareParams: RouteParams;
 }
 
 function Toggle({
@@ -93,6 +100,7 @@ export function RoutePanel({
   onOpenReport,
   onRemoveReport,
   storageBlocked,
+  shareParams,
 }: RoutePanelProps) {
   const grouped = school.floors.map((floor) => ({
     floor,
@@ -117,6 +125,12 @@ export function RoutePanel({
   const endpointReport = reports.find((report) => report.nodeId === fromId || report.nodeId === toId);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [shareUrl, setShareUrl] = useState("");
+
+  useEffect(() => {
+    // BASE_PATH is the single source for the deploy prefix ("" locally,
+    // "/stepfree" on Pages); the pathname is not reliable for it.
+    setShareUrl(routeUrl(window.location.origin, BASE_PATH, shareParams));
+  }, [shareParams]);
 
   async function copyLink() {
     const url = window.location.href;
@@ -275,6 +289,14 @@ export function RoutePanel({
                 )}
                 {copyState === "copied" ? "Copied" : copyState === "failed" ? "Copy failed" : "Copy link"}
               </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted transition hover:border-ink/30 hover:text-ink"
+              >
+                <Printer className="h-3 w-3" aria-hidden />
+                Print route
+              </button>
               <span role="status" className="sr-only">
                 {copyState === "copied"
                   ? "Route link copied to the clipboard"
@@ -310,6 +332,51 @@ export function RoutePanel({
                 </li>
               ))}
             </ol>
+
+            {/* Portaled into the body-level print root; on paper only this card shows. */}
+            <PrintPortal>
+              <div
+                data-testid="route-print-card"
+                className="rounded-2xl border border-line p-6 text-ink"
+              >
+                <div className="print-card-header flex items-start justify-between gap-6">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-muted">
+                      StepFree route card
+                    </p>
+                    <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">
+                      {placeLabel.get(fromId) ?? fromId} → {placeLabel.get(toId) ?? toId}
+                    </h2>
+                    <p className="mt-1 text-sm">
+                      {Math.round(route.distance / 10)} m · {route.floors.length}{" "}
+                      {route.floors.length === 1 ? "floor" : "floors"} · {route.steps.length} steps ·{" "}
+                      {route.usesStairs ? "includes stairs" : "step-free"}
+                    </p>
+                    {elevators.some((elevator) => elevator.out) ? (
+                      <p className="mt-1 text-sm font-medium">
+                        Out of service:{" "}
+                        {elevators
+                          .filter((elevator) => elevator.out)
+                          .map((elevator) => elevator.label)
+                          .join(", ")}
+                      </p>
+                    ) : null}
+                  </div>
+                  <QrCode url={shareUrl} size={132} title="QR code for this route" />
+                </div>
+                <ol className="print-card-steps mt-5 space-y-2">
+                  {route.steps.map((step, index) => (
+                    <li key={`print-${step.node.id}-${index}`} className="flex gap-2.5 text-sm leading-6">
+                      <span className="font-semibold">{index + 1}.</span>
+                      <span>{step.text}</span>
+                    </li>
+                  ))}
+                </ol>
+                <p className="mt-5 break-all border-t border-line pt-3 text-xs text-muted">
+                  Scan the code or open {shareUrl}
+                </p>
+              </div>
+            </PrintPortal>
           </>
         ) : (
           <div className="rounded-xl border border-hazard/30 bg-hazard/5 p-4">

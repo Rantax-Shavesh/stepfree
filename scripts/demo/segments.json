@@ -5,15 +5,15 @@
   },
   {
     "id": "solution",
-    "text": "This is StepFree: an accessible route planner for schools. Pick where you are and where you want to go, and it finds a path that avoids stairs - across floors, through the elevator."
+    "text": "This is StepFree: an accessible route planner for schools. Pick where you are and where you want to go, and it finds a path that avoids stairs - across floors, through an elevator."
   },
   {
     "id": "route",
-    "text": "Here is Science Lab 101 on the ground floor, heading to Room 211 upstairs. StepFree draws the route right on the floor plan, lists every step - enter Elevator A, take it up to Floor 2 - and shows the distance. Switch floors and the route follows you."
+    "text": "Here is Science Lab 101 on the ground floor, heading to Room 211 upstairs. StepFree draws the route right on the floor plan and lists every step: enter Elevator B, take it up to Floor 2, arrive at Room 211. Switch floors and the route follows you."
   },
   {
     "id": "outage",
-    "text": "But what if the elevator breaks? Toggle Elevator A out of service and StepFree re-routes immediately. If there is no step-free path left, it says so honestly - and still offers the stairs route, instead of quietly sending you into a stairwell."
+    "text": "But elevators break. This route goes up Elevator B, so mark B out of service - and StepFree reroutes immediately through Elevator A. Mark both out, and it is honest: no step-free route right now. It still offers the stairs route, instead of quietly sending you into a stairwell."
   },
   {
     "id": "report",

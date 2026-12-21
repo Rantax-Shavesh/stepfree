@@ -1,6 +1,8 @@
 /* Scripted 1080p capture of the StepFree demo.
- * Run with NODE_PATH pointing at a global playwright install:
+ * Records the live site (or a local dev server) with Playwright:
+ *   $env:BASE_URL="https://rantax-shavesh.github.io/stepfree/"
  *   $env:NODE_PATH="D:\TQB_STUDIO\tools\npm-global\node_modules"; node scripts/demo/capture.cjs
+ * BASE_URL defaults to http://localhost:3000.
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -8,7 +10,11 @@ const { chromium } = require("playwright");
 
 const project = path.join(__dirname, "..", "..");
 const outDir = path.join(project, "demo-out");
+const baseUrl = process.env.BASE_URL || "http://localhost:3000";
 const durations = JSON.parse(fs.readFileSync(path.join(outDir, "audio", "durations.json"), "utf8"));
+
+// Start from a clean video folder so assemble.mjs always picks this recording.
+fs.rmSync(path.join(outDir, "video"), { recursive: true, force: true });
 
 (async () => {
   const browser = await chromium.launch();
@@ -33,6 +39,10 @@ const durations = JSON.parse(fs.readFileSync(path.join(outDir, "audio", "duratio
     if (box) await moveMouse(box.x + box.width / 2, box.y + box.height / 2, 450);
     await locator.click();
   };
+  const hover = async (locator, ms = 700) => {
+    const box = await locator.boundingBox();
+    if (box) await moveMouse(box.x + box.width / 2, box.y + box.height / 2, ms);
+  };
   const clickText = (text) => click(page.getByText(text, { exact: true }).first());
   const clickButton = (name) => click(page.getByRole("button", { name }).first());
   const clickFloor = (name) => click(page.getByRole("button", { name: new RegExp(name) }).first());
@@ -52,13 +62,19 @@ const durations = JSON.parse(fs.readFileSync(path.join(outDir, "audio", "duratio
     sceneStartedAt = Date.now();
     console.log("scene:", id);
   };
+  // Wait until the scene has been running for `seconds`, so actions can be
+  // paced against the narration instead of racing ahead of it.
+  const pace = async (seconds) => {
+    const wait = seconds * 1000 - (Date.now() - sceneStartedAt);
+    if (wait > 0) await t(wait);
+  };
   const endScene = async (id, gap = 0.4) => {
     const target = (durations[id] ?? 8) * 1000;
     const wait = target - (Date.now() - sceneStartedAt) + gap * 1000;
     if (wait > 0) await t(wait);
   };
 
-  await page.goto("http://localhost:3000");
+  await page.goto(baseUrl);
   await page.waitForSelector('svg[role="img"]');
   await t(700);
 
@@ -73,16 +89,16 @@ const durations = JSON.parse(fs.readFileSync(path.join(outDir, "audio", "duratio
 
   // 2. Solution: look over the panel.
   startScene("solution");
-  await moveMouse(260, 520, 1100);
-  await t(500);
-  await click(page.locator("#from"));
-  await t(700);
-  await click(page.locator("#to"));
-  await t(600);
+  await hover(page.locator("#from"), 1100);
+  await t(400);
+  await hover(page.locator("#to"), 800);
+  await t(400);
+  await hover(page.getByText("Cross-floor demo", { exact: true }), 700);
   await endScene("solution");
 
-  // 3. Route across floors.
+  // 3. Route across floors through Elevator B.
   startScene("route");
+  await hover(page.locator("#from"), 500);
   await page.selectOption("#from", "f1-lab");
   await t(500);
   await page.selectOption("#to", "f2-211");
@@ -91,32 +107,51 @@ const durations = JSON.parse(fs.readFileSync(path.join(outDir, "audio", "duratio
   await t(1300);
   await moveMouse(980, 520, 900);
   await page.mouse.wheel(0, -240);
-  await t(1500);
-  await clickButton("Reset view");
+  await t(1200);
+  await page.mouse.move(1000, 600, { steps: 8 });
+  await page.mouse.down();
+  await page.mouse.move(920, 540, { steps: 14 });
+  await page.mouse.up();
   await t(700);
+  await clickFloor("Ground Floor");
+  await t(900);
+  await clickButton("Reset view");
+  await t(500);
   await endScene("route");
 
-  // 4. Elevator outage.
+  // 4. Elevator outage: the demo route uses Elevator B, so take B out
+  //    first (reroute through A), then A too (no step-free route), then
+  //    show the stairs route.
   startScene("outage");
+  const outage = durations.outage ?? 16;
+  await pace(outage * 0.1);
+  await clickText("Elevator B is out of service");
+  await pace(outage * 0.28);
+  await clickFloor("Upper Floor");
+  await pace(outage * 0.42);
+  await clickFloor("Ground Floor");
+  await pace(outage * 0.55);
   await clickText("Elevator A is out of service");
-  await t(1000);
+  await pace(outage * 0.8);
   await clickText("Show stairs route");
-  await t(1600);
+  await pace(outage * 0.9);
   await endScene("outage");
 
-  // 5. Report a problem.
+  // 5. Report a problem on the elevator the route uses.
   startScene("report");
-  await clickText("Step-free only");
-  await t(500);
+  await clickText("Cross-floor demo");
+  await t(700);
   await clickButton("Report");
   await t(700);
-  await page.selectOption("#report-place", "f1-elevator");
-  await t(700);
+  await page.selectOption("#report-place", "f1-elevator-b");
+  await t(600);
+  await page.selectOption("#report-kind", "elevator");
+  await t(600);
   await click(page.locator("#report-note"));
   await page.type("#report-note", "Door won't close", { delay: 45 });
   await t(400);
   await clickButton("Add report");
-  await t(1400);
+  await t(2000);
   await clickButton(/Remove report for/);
   await t(900);
   await endScene("report");

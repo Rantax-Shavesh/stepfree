@@ -46,3 +46,60 @@ svg [role="button"]:focus-visible {
   outline: 2px solid #0b7a55;
   outline-offset: 2px;
 }
+
+/* Inline QR SVGs fill their square wrapper. */
+.qr-code svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Print-only content is portaled here by components/PrintPortal.tsx and stays
+   hidden on screen. */
+#print-root {
+  display: none;
+}
+
+@page {
+  margin: 12mm;
+}
+
+/* On paper, only the print root exists - the app itself is removed from the
+   layout (display:none, not visibility:hidden, which would keep its height and
+   add blank pages). */
+@media print {
+  /* Size to the content: a 100%-tall body plus any margin overflows onto a
+     blank second page. */
+  html,
+  body {
+    height: auto;
+  }
+
+  body {
+    background: #ffffff;
+  }
+
+  body > *:not(#print-root) {
+    display: none !important;
+  }
+
+  #print-root {
+    display: block !important;
+  }
+
+  /* Keep the card heading and its QR together, never stranded above the steps. */
+  #print-root .print-card-header {
+    break-inside: avoid;
+    break-after: avoid;
+  }
+
+  /* A long steps list may span pages, but not leave a lone line behind. */
+  #print-root .print-card-steps {
+    orphans: 3;
+    widows: 3;
+  }
+
+  #print-root .print-card-steps li {
+    break-inside: avoid;
+  }
+}

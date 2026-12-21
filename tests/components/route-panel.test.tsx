@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RoutePanel } from "../../components/RoutePanel";
+import { PRINT_ROOT_ID } from "../../components/PrintPortal";
 import { findRoute } from "../../lib/graph";
 import type { SchoolReport } from "../../lib/reports";
 import { cedarGrove } from "../../seed/school";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const places = cedarGrove.nodes.filter((node) => node.kind !== "hallway");
 
@@ -36,6 +40,7 @@ function renderPanel(overrides: Partial<ComponentProps<typeof RoutePanel>> = {})
     onOpenReport: vi.fn(),
     onRemoveReport: vi.fn(),
     storageBlocked: false,
+    shareParams: { from: "f1-lab", to: "f2-211" },
     ...overrides,
   };
   return { props, ...render(<RoutePanel {...props} />) };
@@ -46,19 +51,21 @@ describe("RoutePanel", () => {
     const route = findRoute(cedarGrove, "f1-lab", "f2-211", { avoidStairs: true });
     expect(route).not.toBeNull();
 
-    renderPanel({ route });
+    const { container } = renderPanel({ route });
 
     expect(screen.getByText(`${Math.round(route!.distance / 10)} m`)).toBeInTheDocument();
     expect(screen.getByText("2 floors")).toBeInTheDocument();
     // The place selects also contain "Elevator B" options, so scope to the badge.
     expect(screen.getByText("Elevator B", { selector: "span" })).toBeInTheDocument();
     expect(screen.queryByText("Uses stairs")).not.toBeInTheDocument();
+    // The print card repeats the steps; assert the visible list first.
+    const visibleSteps = container.querySelector("ol")!;
     for (const step of route!.steps) {
-      expect(screen.getByText(step.text)).toBeInTheDocument();
+      expect(within(visibleSteps).getByText(step.text)).toBeInTheDocument();
     }
-    expect(screen.getByText("Start at Science Lab 101")).toBeInTheDocument();
-    expect(screen.getByText("Take Elevator B up to Floor 2")).toBeInTheDocument();
-    expect(screen.getByText("Arrive at Room 211")).toBeInTheDocument();
+    expect(within(visibleSteps).getByText("Start at Science Lab 101")).toBeInTheDocument();
+    expect(within(visibleSteps).getByText("Take Elevator B up to Floor 2")).toBeInTheDocument();
+    expect(within(visibleSteps).getByText("Arrive at Room 211")).toBeInTheDocument();
   });
 
   it("shows the no-route card with the stairs button only when avoidStairs is true", async () => {
@@ -171,5 +178,41 @@ describe("RoutePanel", () => {
 
     await user.click(screen.getByRole("button", { name: "Report" }));
     expect(props.onOpenReport).toHaveBeenCalledTimes(1);
+  });
+
+  it("portals a print route card with the steps, QR and share URL, and prints on demand", async () => {
+    const user = userEvent.setup();
+    const print = vi.spyOn(window, "print").mockImplementation(() => {});
+    const route = findRoute(cedarGrove, "f1-lab", "f2-211", { avoidStairs: true });
+    expect(route).not.toBeNull();
+
+    const { container } = renderPanel({ route });
+
+    const card = screen.getByTestId("route-print-card");
+    // Body-level print root, not nested in the route panel or the app layout.
+    const printRoot = document.getElementById(PRINT_ROOT_ID);
+    expect(printRoot).not.toBeNull();
+    expect(printRoot!.contains(card)).toBe(true);
+    expect(container.contains(card)).toBe(false);
+    expect(within(card).getByText("StepFree route card")).toBeInTheDocument();
+    expect(within(card).getByText("Science Lab 101 → Room 211")).toBeInTheDocument();
+    expect(
+      within(card).getByText(new RegExp(`${Math.round(route!.distance / 10)} m`)),
+    ).toBeInTheDocument();
+    expect(within(card).getAllByRole("listitem")).toHaveLength(route!.steps.length);
+    expect(within(card).getByText(/localhost.*from=f1-lab/)).toBeInTheDocument();
+    expect(card.querySelector('[role="img"]')).not.toBeNull();
+    // Let the QR finish rendering inside act().
+    await waitFor(() => expect(card.querySelector("svg")).not.toBeNull());
+
+    await user.click(screen.getByRole("button", { name: "Print route" }));
+    expect(print).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows neither the print button nor the print card without a route", () => {
+    renderPanel({ route: null });
+
+    expect(screen.queryByTestId("route-print-card")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Print route" })).not.toBeInTheDocument();
   });
 });

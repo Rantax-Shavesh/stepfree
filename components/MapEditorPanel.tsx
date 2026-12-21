@@ -5,6 +5,7 @@ import {
   GitBranch,
   MapPinPlus,
   MousePointer2,
+  QrCode,
   RotateCcw,
   Trash2,
   Upload,
@@ -13,6 +14,7 @@ import {
 import { useEffect, useState } from "react";
 import { isSchool } from "@/lib/map-edits";
 import type { EditMode, NodeKind, School, SchoolNode } from "@/lib/types";
+import { PlaceQrDialog } from "./PlaceQrDialog";
 
 const kindLabels: Record<NodeKind, string> = {
   room: "Room",
@@ -70,6 +72,7 @@ export function MapEditorPanel({
 }: MapEditorPanelProps) {
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
   const [importMessage, setImportMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(
     null,
   );
@@ -80,9 +83,10 @@ export function MapEditorPanel({
 
   const activeMode = modes.find((mode) => mode.id === editMode) ?? modes[0];
 
-  // A pending delete confirm only applies to the place it was armed for.
+  // A pending delete confirm or share dialog only applies to the place it was opened for.
   useEffect(() => {
     setConfirmDeleteId(null);
+    setShareOpen(false);
   }, [selectedNode?.id]);
 
   async function handleImportFile(event: React.ChangeEvent<HTMLInputElement>) {
@@ -263,14 +267,24 @@ export function MapEditorPanel({
                 </button>
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteId(selectedNode.id)}
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-hazard/30 px-3 py-2 text-xs font-medium text-hazardText transition hover:bg-hazard/5"
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                Delete this place
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShareOpen(true)}
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-line px-3 py-2 text-xs font-medium text-muted transition hover:border-ink/30 hover:text-ink"
+                >
+                  <QrCode className="h-3.5 w-3.5" aria-hidden />
+                  Share / QR
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteId(selectedNode.id)}
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-hazard/30 px-3 py-2 text-xs font-medium text-hazardText transition hover:bg-hazard/5"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                  Delete
+                </button>
+              </div>
             )}
           </div>
         ) : (
@@ -349,6 +363,8 @@ export function MapEditorPanel({
           </button>
         )}
       </div>
+
+      <PlaceQrDialog open={shareOpen} place={selectedNode} onClose={() => setShareOpen(false)} />
     </section>
   );
 }

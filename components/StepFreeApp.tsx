@@ -19,7 +19,7 @@ import {
   SCHOOL_STORAGE_KEY,
 } from "@/lib/map-edits";
 import { loadReports, REPORTS_STORAGE_KEY, saveReports, type SchoolReport } from "@/lib/reports";
-import { parseRouteParams, toSearch } from "@/lib/url-state";
+import { parseRouteParams, toSearch, type RouteParams } from "@/lib/url-state";
 import type { EditMode, FloorLevel, NodeKind, School } from "@/lib/types";
 import { InstallPrompt } from "./InstallPrompt";
 import { MapEditorPanel } from "./MapEditorPanel";
@@ -261,8 +261,6 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
     const ends = defaultRouteEnds(stored);
     let nextFrom = ends.fromId;
     let nextTo = ends.toId;
-    let nextFloor =
-      stored.nodes.find((node) => node.id === ends.fromId)?.floor ?? 1;
 
     // A shared link wins over the defaults.
     const shared = parseRouteParams(window.location.search);
@@ -280,6 +278,9 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
       // New links carry edge ids; old ones carried elevator node ids.
       setOutElevatorEdgeIds(normalizeOutageIds(stored, shared.elevatorsOut));
     }
+    // Derive the floor from the resolved start place (not the default), then
+    // let an explicit floor in the link override it.
+    let nextFloor = stored.nodes.find((node) => node.id === nextFrom)?.floor ?? 1;
     if (shared.floor) nextFloor = shared.floor;
     if (shared.edit) setEditing(true);
 
@@ -290,9 +291,8 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
   }, [initialSchool]);
 
   // Keep the address bar shareable.
-  useEffect(() => {
-    if (!schoolLoaded) return;
-    const search = toSearch({
+  const shareParams = useMemo<RouteParams>(
+    () => ({
       from: fromId,
       to: toId,
       stairs: avoidStairs,
@@ -301,19 +301,16 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
       elevatorsOut: allElevatorsOut ? undefined : outElevatorEdgeIds,
       floor: activeFloor,
       edit: editing,
-    });
+    }),
+    [fromId, toId, avoidStairs, allElevatorsOut, outElevatorEdgeIds, activeFloor, editing],
+  );
+
+  useEffect(() => {
+    if (!schoolLoaded) return;
+    const search = toSearch(shareParams);
     const url = `${window.location.pathname}${search ? `?${search}` : ""}`;
     window.history.replaceState(null, "", url);
-  }, [
-    schoolLoaded,
-    fromId,
-    toId,
-    avoidStairs,
-    allElevatorsOut,
-    outElevatorEdgeIds,
-    activeFloor,
-    editing,
-  ]);
+  }, [schoolLoaded, shareParams]);
 
   useEffect(() => {
     if (!schoolLoaded) return;
@@ -607,6 +604,7 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
               onOpenReport={openReport}
               onRemoveReport={removeReport}
               storageBlocked={reportsBlocked}
+              shareParams={shareParams}
             />
           )}
         </div>

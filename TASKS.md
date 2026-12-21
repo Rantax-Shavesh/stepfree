@@ -22,7 +22,7 @@ Living backlog for StepFree. Checked items are in the repo; unchecked items are 
 - [x] Explicit precache of both floor plans and the manifest icons in the service worker
 - [x] Dual elevators (A and B), one outage toggle per elevator, and automatic rerouting through the other one
 - [x] Shareable per-elevator outage state (`elevatorsOut` edge ids, with legacy `elevatorOut=1` links still honored)
-- [x] Vitest suite across 10 files (`tests/`), all passing
+- [x] Vitest suite across 13 files (`tests/`), all passing
 
 ## Blocked on owner
 

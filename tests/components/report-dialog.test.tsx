@@ -89,4 +89,34 @@ describe("ReportDialog", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });
+
+  it("wraps Tab focus inside the dialog", async () => {
+    const { user, dialog } = await openDialog();
+    await waitFor(() => expect(screen.getByLabelText("Where")).toHaveFocus());
+
+    const last = within(dialog).getByRole("button", { name: "Add report" });
+    last.focus();
+    await user.tab();
+    expect(within(dialog).getByRole("button", { name: "Close report dialog" })).toHaveFocus();
+
+    await user.tab({ shift: true });
+    expect(last).toHaveFocus();
+  });
+
+  it("makes the page behind the dialog inert while it is open", async () => {
+    const background = document.createElement("div");
+    background.textContent = "Background";
+    document.body.appendChild(background);
+    try {
+      const { user } = await openDialog();
+
+      expect(background).toHaveAttribute("inert");
+
+      await user.keyboard("{Escape}");
+
+      expect(background).not.toHaveAttribute("inert");
+    } finally {
+      background.remove();
+    }
+  });
 });
