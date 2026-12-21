@@ -12,7 +12,7 @@ Deadline: **Jan 18, 2027, 4:00 PM CST**.
 
 - [x] Make the GitHub repository public: https://github.com/Rantax-Shavesh/stepfree
 - [x] Deploy a live demo: https://rantax-shavesh.github.io/stepfree/
-- [ ] Record a 2-3 minute demo video
+- [x] Record a 2-3 minute demo video (`demo.mp4` in the repo)
 - [ ] Disclose AI use (see `docs/AI_USAGE.md`)
 
 ## Community

@@ -73,6 +73,10 @@ npm test       # run the routing tests with Vitest
 npm run build  # production build
 ```
 
+## Demo video
+
+A 2-minute narrated walkthrough is included in the repo: [demo.mp4](demo.mp4). It was generated from the running app with the pipeline in `scripts/demo/` (Playwright capture with scene marks, edge-tts narration, ffmpeg assembly).
+
 ## Project structure
 
 ```

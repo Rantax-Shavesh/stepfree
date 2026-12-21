@@ -1,0 +1,34 @@
+[
+  {
+    "id": "problem",
+    "text": "Schools are full of stairs. For a student in a wheelchair, on crutches, or a parent visiting for the first time, a normal school day can turn into a maze of dead ends. Floor plans show rooms - not routes."
+  },
+  {
+    "id": "solution",
+    "text": "This is StepFree: an accessible route planner for schools. Pick where you are and where you want to go, and it finds a path that avoids stairs - across floors, through the elevator."
+  },
+  {
+    "id": "route",
+    "text": "Here is Science Lab 101 on the ground floor, heading to Room 211 upstairs. StepFree draws the route right on the floor plan, lists every step - enter Elevator A, take it up to Floor 2 - and shows the distance. Switch floors and the route follows you."
+  },
+  {
+    "id": "outage",
+    "text": "But what if the elevator breaks? Toggle Elevator A out of service and StepFree re-routes immediately. If there is no step-free path left, it says so honestly - and still offers the stairs route, instead of quietly sending you into a stairwell."
+  },
+  {
+    "id": "report",
+    "text": "Anyone can report a problem: a blocked ramp, a closed entrance, a broken elevator - even with a photo. Reported places are marked on the map and avoided by the router right away."
+  },
+  {
+    "id": "editor",
+    "text": "And every school is different. In edit mode you can add places, drag them, connect them, rename them - then export the whole school as JSON. Edits are saved locally and used by the planner instantly."
+  },
+  {
+    "id": "underhood",
+    "text": "Under the hood, the school is a weighted graph. Rooms, hallways, stairs and elevators are nodes; walkable connections are edges with an accessibility flag. Routing is A star with a binary heap - and an exhaustive test proves it matches Dijkstra on every pair. It is Next dot J S, TypeScript and Tailwind, and the interface passes an axe accessibility audit with zero violations."
+  },
+  {
+    "id": "close",
+    "text": "StepFree is for students with mobility needs, injured students, visitors, and staff who give directions. Next, schools will upload their own plans, and outages will update live across the building. StepFree - because the shortest path isn't the only path. Try it at rantax-shavesh dot github dot io slash stepfree."
+  }
+]
