@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StepFree - title card</title>
+<style>
+  :root {
+    --paper: #F4F6F1;
+    --ink: #13251E;
+    --route: #0B7A55;
+    --line: #D9DFD7;
+    --muted: #5E6E64;
+    --card: #FFFFFF;
+    --lift: #5B4B8A;
+    --hazard: #C4531D;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; }
+  body {
+    font-family: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    background-color: var(--paper);
+    background-image: radial-gradient(rgba(19, 37, 30, 0.07) 1px, transparent 1px);
+    background-size: 44px 44px;
+    color: var(--ink);
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Route motif: a quiet floor-plan path behind the copy. */
+  .motif {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    opacity: 0.4;
+  }
+  .motif .route {
+    fill: none;
+    stroke: var(--route);
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 18 16;
+    opacity: 0.35;
+  }
+  .motif .route-solid {
+    fill: none;
+    stroke: var(--route);
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.5;
+  }
+  .motif .node { fill: var(--card); stroke: var(--route); stroke-width: 5; }
+  .motif .node-lift { fill: var(--card); stroke: var(--lift); stroke-width: 5; }
+  .motif .wall { fill: none; stroke: var(--line); stroke-width: 10; stroke-linecap: round; }
+
+  .stage {
+    position: absolute;
+    left: 150px;
+    top: 170px;
+    width: 1500px;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 18px;
+    padding: 16px 30px;
+    border-radius: 999px;
+    border: 2px solid var(--line);
+    background: rgba(255, 255, 255, 0.82);
+    color: var(--muted);
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .eyebrow .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--route); }
+
+  .brand { display: flex; align-items: center; gap: 44px; margin-top: 48px; }
+  .mark {
+    width: 138px;
+    height: 138px;
+    border-radius: 40px;
+    background: var(--ink);
+    color: var(--paper);
+    display: grid;
+    place-items: center;
+    box-shadow: 0 18px 48px -18px rgba(19, 37, 30, 0.45);
+    flex: none;
+  }
+  .wordmark {
+    font-size: 172px;
+    font-weight: 700;
+    line-height: 0.95;
+    letter-spacing: -0.045em;
+  }
+  .wordmark .free { color: var(--route); }
+
+  .pitch {
+    margin-top: 48px;
+    font-size: 54px;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    max-width: 1500px;
+  }
+  .pitch .quiet { color: var(--muted); }
+
+  .division {
+    margin-top: 44px;
+    display: inline-flex;
+    align-items: center;
+    gap: 20px;
+    padding: 18px 34px;
+    border-radius: 18px;
+    background: var(--route);
+    color: #FFFFFF;
+    font-size: 34px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    box-shadow: 0 16px 40px -20px rgba(11, 122, 85, 0.7);
+  }
+  .division .sep { opacity: 0.6; }
+
+  .foot {
+    position: absolute;
+    left: 152px;
+    bottom: 152px;
+    display: flex;
+    align-items: center;
+    gap: 26px;
+    color: var(--muted);
+    font-size: 30px;
+  }
+  .foot .pill {
+    padding: 12px 24px;
+    border-radius: 999px;
+    border: 2px solid var(--line);
+    background: rgba(255, 255, 255, 0.8);
+  }
+</style>
+</head>
+<body>
+  <svg class="motif" viewBox="0 0 1920 1080" aria-hidden="true">
+    <!-- faint plan walls -->
+    <path class="wall" d="M 1280 120 H 1760 V 470" />
+    <path class="wall" d="M 1400 620 H 1820 V 940 H 1180" />
+    <path class="wall" d="M 120 940 H 620 V 760" />
+    <!-- dashed step-free route -->
+    <path class="route" d="M 130 900 H 470 V 700 H 760 V 520 H 1090" />
+    <!-- solid continuation after the elevator -->
+    <path class="route-solid" d="M 1170 520 H 1330 V 360 H 1700" />
+    <!-- nodes -->
+    <circle class="node" cx="130" cy="900" r="17" />
+    <circle class="node" cx="470" cy="700" r="17" />
+    <circle class="node" cx="760" cy="520" r="17" />
+    <circle class="node-lift" cx="1130" cy="520" r="24" />
+    <circle class="node" cx="1700" cy="360" r="17" />
+  </svg>
+
+  <main class="stage">
+    <div class="eyebrow"><span class="dot"></span>Cosmo Hacks 2026</div>
+
+    <div class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg width="82" height="82" viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="12" cy="4" r="2.1" />
+          <path d="M11 7.4c.5-.3 1.2-.2 1.6.2l1.2 1.2 3.1 1c.8.2 1.2 1 1 1.8-.2.8-1 1.2-1.8 1l-3.4-1.1-1.5-1.1-.7 3 2 2.2.9 4.4c.2.8-.4 1.6-1.2 1.7-.8.2-1.6-.4-1.7-1.2l-.8-4-2.3-2.2-.7 3.1-1.6 3.4c-.3.8-1.2 1.1-2 .8-.8-.3-1.1-1.2-.8-2l1.6-3.3 1-4.7-1.6.9-1.5 2.7c-.4.7-1.3 1-2 .6-.7-.4-1-1.3-.6-2l1.7-3.1c.2-.4.5-.6.9-.8z" />
+        </svg>
+      </span>
+      <h1 class="wordmark">Step<span class="free">Free</span></h1>
+    </div>
+
+    <p class="pitch">Step-free routes inside your school.<br><span class="quiet">Pick a start and a destination. We plan around the stairs.</span></p>
+
+    <div class="division">Cosmo Hacks 2026 <span class="sep">|</span> Middle/High School division</div>
+  </main>
+
+  <div class="foot">
+    <span class="pill">rantax-shavesh.github.io/stepfree</span>
+    <span>Cedar Grove High School &middot; demo school</span>
+  </div>
+</body>
+</html>

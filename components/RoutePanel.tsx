@@ -1,12 +1,14 @@
 "use client";
 
 import { ArrowDownUp, Check, Link2, Plus, Printer, TriangleAlert, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BASE_PATH } from "@/lib/base-path";
 import { reportKindLabels, type SchoolReport } from "@/lib/reports";
 import { routeUrl } from "@/lib/share-url";
 import type { RouteResult, School, SchoolNode } from "@/lib/types";
 import type { RouteParams } from "@/lib/url-state";
+import { OutageImpact } from "./OutageImpact";
+import { PlayRoute } from "./PlayRoute";
 import { PrintPortal } from "./PrintPortal";
 import { QrCode } from "./QrCode";
 
@@ -48,6 +50,10 @@ interface RoutePanelProps {
   storageBlocked: boolean;
   /** URL state of the current route, shared by the copy link and the print card. */
   shareParams: RouteParams;
+  /** Elevator edge ids closed by the outages, used by the impact card. */
+  outageEdgeIds?: string[];
+  /** A dialog is open: spoken route guidance stops while it is. */
+  dialogOpen?: boolean;
 }
 
 function Toggle({
@@ -101,6 +107,8 @@ export function RoutePanel({
   onRemoveReport,
   storageBlocked,
   shareParams,
+  outageEdgeIds = [],
+  dialogOpen = false,
 }: RoutePanelProps) {
   const grouped = school.floors.map((floor) => ({
     floor,
@@ -123,6 +131,7 @@ export function RoutePanel({
 
   const placeLabel = new Map(places.map((place) => [place.id, place.label]));
   const endpointReport = reports.find((report) => report.nodeId === fromId || report.nodeId === toId);
+  const reportedNodeIds = useMemo(() => reports.map((report) => report.nodeId), [reports]);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [shareUrl, setShareUrl] = useState("");
 
@@ -238,6 +247,16 @@ export function RoutePanel({
             onChange={elevator.onChange}
           />
         ))}
+        {elevators.some((elevator) => elevator.out) ? (
+          <OutageImpact
+            school={school}
+            elevatorLabels={elevators
+              .filter((elevator) => elevator.out)
+              .map((elevator) => elevator.label)}
+            closedEdgeIds={outageEdgeIds}
+            reportedNodeIds={reportedNodeIds}
+          />
+        ) : null}
       </div>
 
       <div className="mt-5 border-t border-line pt-4">
@@ -275,6 +294,7 @@ export function RoutePanel({
                   Uses stairs
                 </span>
               ) : null}
+              <PlayRoute steps={route.steps} blocked={dialogOpen} />
               <button
                 type="button"
                 onClick={() => void copyLink()}

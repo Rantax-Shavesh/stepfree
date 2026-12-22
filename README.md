@@ -1,8 +1,21 @@
 # StepFree
 
-Accessible routes inside your school.
+Step-free routes inside your school, not just floor plans.
 
-Live demo: https://rantax-shavesh.github.io/stepfree/ · Repository: https://github.com/Rantax-Shavesh/stepfree
+StepFree is an offline-ready web app that plans step-free routes inside a school, across floors and around elevator outages, for students on crutches or in wheelchairs, visitors, and the staff who give them directions.
+
+[![Deploy to GitHub Pages](https://github.com/Rantax-Shavesh/stepfree/actions/workflows/deploy.yml/badge.svg)](https://github.com/Rantax-Shavesh/stepfree/actions/workflows/deploy.yml)
+
+[Live demo](https://rantax-shavesh.github.io/stepfree/) · [Watch the demo](demo.mp4) · [Repository](https://github.com/Rantax-Shavesh/stepfree)
+
+Built for Cosmo Hacks 2026.
+
+## Judge quick start
+
+1. Open the [live demo](https://rantax-shavesh.github.io/stepfree/).
+2. Press **Cross-floor demo** to route Science Lab 101 to Room 211 through Elevator B.
+3. Turn on **Elevator B is out of service** in the route panel.
+4. Watch the route reroute through Elevator A. The **Elevator outage** and **Same floor** presets show the other two scenarios.
 
 ## Screenshots
 
@@ -42,6 +55,13 @@ StepFree is a web app that plans step-free routes inside a school. You pick wher
 - **Installable, offline-ready (PWA).** A web manifest with SVG, PNG and maskable icons plus a service worker precache the app shell, both floor plans, and the manifest icons, so the planner keeps working offline once it has been visited. Navigations are network-first with a cached fallback; floor plans and build assets are cache-first. The worker registers in production builds only. On supported browsers an **Install app** button appears in the header, and an offline chip shows when the connection drops.
 - **Responsive layout.** The two-column desktop layout stacks on phones, and the map frames the route on small screens so it stays readable.
 - **Fictional demo school with seeded data.** The demo runs on Cedar Grove High School, a two-floor school defined in `seed/school.ts`.
+
+## Accessibility
+
+- **Keyboard map nodes.** In edit mode each place on the map is a focusable button that responds to Enter and Space, and every floor, zoom and edit control has an accessible name.
+- **Dialog focus handling.** The QR and report dialogs trap Tab, close on Escape, keep the page behind them inert, and restore focus to the control that opened them (`lib/use-modal-dialog.ts`).
+- **Captioned demo.** `demo.mp4` has burned-in captions and `demo.srt` ships with the repo.
+- **axe-clean.** The interface was audited with axe and reported zero violations.
 
 ## How it works
 

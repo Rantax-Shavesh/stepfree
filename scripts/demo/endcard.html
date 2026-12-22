@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StepFree - end card</title>
+<style>
+  :root {
+    --paper: #F4F6F1;
+    --ink: #13251E;
+    --route: #0B7A55;
+    --line: #D9DFD7;
+    --muted: #5E6E64;
+    --card: #FFFFFF;
+    --lift: #5B4B8A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; }
+  body {
+    font-family: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    background-color: var(--paper);
+    background-image: radial-gradient(rgba(19, 37, 30, 0.07) 1px, transparent 1px);
+    background-size: 44px 44px;
+    color: var(--ink);
+    overflow: hidden;
+    position: relative;
+  }
+
+  .motif { position: absolute; inset: 0; width: 1920px; height: 1080px; opacity: 0.5; }
+  .motif .route {
+    fill: none; stroke: var(--route); stroke-width: 6; stroke-linecap: round;
+    stroke-linejoin: round; stroke-dasharray: 18 16; opacity: 0.35;
+  }
+  .motif .node { fill: var(--card); stroke: var(--route); stroke-width: 5; }
+  .motif .node-lift { fill: var(--card); stroke: var(--lift); stroke-width: 5; }
+  .motif .wall { fill: none; stroke: var(--line); stroke-width: 10; stroke-linecap: round; }
+
+  .stage {
+    position: absolute;
+    left: 50%;
+    top: 128px;
+    transform: translateX(-50%);
+    width: 1560px;
+    text-align: center;
+  }
+
+  .brand { display: flex; align-items: center; justify-content: center; gap: 40px; }
+  .mark {
+    width: 132px; height: 132px; border-radius: 36px;
+    background: var(--ink); color: var(--paper);
+    display: grid; place-items: center;
+    box-shadow: 0 18px 48px -18px rgba(19, 37, 30, 0.45);
+    flex: none;
+  }
+  .wordmark { font-size: 168px; font-weight: 700; line-height: 0.95; letter-spacing: -0.045em; }
+  .wordmark .free { color: var(--route); }
+
+  .tagline {
+    margin-top: 36px;
+    font-size: 46px;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: -0.01em;
+  }
+
+  .links {
+    margin-top: 74px;
+    display: flex;
+    justify-content: center;
+    gap: 34px;
+  }
+  .link {
+    width: 740px;
+    text-align: left;
+    background: var(--card);
+    border: 2px solid var(--line);
+    border-radius: 26px;
+    padding: 34px 42px;
+    box-shadow: 0 1px 2px rgba(19, 37, 30, 0.06), 0 20px 50px -28px rgba(19, 37, 30, 0.28);
+  }
+  .link .label {
+    display: flex; align-items: center; gap: 14px;
+    font-size: 24px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--muted);
+  }
+  .link .label .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--route); }
+  .link .url {
+    margin-top: 18px;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    font-size: 37px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink);
+    white-space: nowrap;
+  }
+  .link .url .slash { color: var(--route); }
+
+  .built {
+    margin-top: 66px;
+    display: inline-flex;
+    align-items: center;
+    gap: 20px;
+    font-size: 34px;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .built .pill {
+    padding: 16px 32px;
+    border-radius: 16px;
+    background: var(--route);
+    color: #FFFFFF;
+    font-size: 32px;
+    font-weight: 600;
+    box-shadow: 0 16px 40px -20px rgba(11, 122, 85, 0.7);
+  }
+  .built .plain { color: var(--muted); font-weight: 500; }
+
+  .foot {
+    position: absolute; left: 0; right: 0; bottom: 152px;
+    text-align: center; color: var(--muted); font-size: 28px;
+  }
+</style>
+</head>
+<body>
+  <svg class="motif" viewBox="0 0 1920 1080" aria-hidden="true">
+    <path class="wall" d="M 120 140 H 540 V 330" />
+    <path class="wall" d="M 1380 760 H 1820 V 980 H 1240" />
+    <path class="route" d="M 110 960 H 420 V 830 H 700" />
+    <path class="route" d="M 1220 830 H 1500 V 960 H 1810" />
+    <circle class="node" cx="110" cy="960" r="17" />
+    <circle class="node" cx="420" cy="830" r="17" />
+    <circle class="node-lift" cx="1180" cy="830" r="24" />
+    <circle class="node" cx="1500" cy="960" r="17" />
+  </svg>
+
+  <main class="stage">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg width="72" height="72" viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="12" cy="4" r="2.1" />
+          <path d="M11 7.4c.5-.3 1.2-.2 1.6.2l1.2 1.2 3.1 1c.8.2 1.2 1 1 1.8-.2.8-1 1.2-1.8 1l-3.4-1.1-1.5-1.1-.7 3 2 2.2.9 4.4c.2.8-.4 1.6-1.2 1.7-.8.2-1.6-.4-1.7-1.2l-.8-4-2.3-2.2-.7 3.1-1.6 3.4c-.3.8-1.2 1.1-2 .8-.8-.3-1.1-1.2-.8-2l1.6-3.3 1-4.7-1.6.9-1.5 2.7c-.4.7-1.3 1-2 .6-.7-.4-1-1.3-.6-2l1.7-3.1c.2-.4.5-.6.9-.8z" />
+        </svg>
+      </span>
+      <h1 class="wordmark">Step<span class="free">Free</span></h1>
+    </div>
+
+    <p class="tagline">Accessible routes inside your school - try it live, or read the code.</p>
+
+    <div class="links">
+      <div class="link">
+        <div class="label"><span class="dot"></span>Live app</div>
+        <div class="url">rantax-shavesh.github.io<span class="slash">/</span>stepfree</div>
+      </div>
+      <div class="link">
+        <div class="label"><span class="dot"></span>Source</div>
+        <div class="url">github.com<span class="slash">/</span>Rantax-Shavesh<span class="slash">/</span>stepfree</div>
+      </div>
+    </div>
+
+    <div class="built">
+      <span>Built for Cosmo Hacks 2026</span>
+      <span class="pill">Middle/High School division</span>
+    </div>
+  </main>
+
+  <div class="foot">StepFree - because the shortest path isn't the only path.</div>
+</body>
+</html>

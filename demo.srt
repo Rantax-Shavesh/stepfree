@@ -1,147 +1,187 @@
 1
-00:00:00,000 --> 00:00:01,707
-Schools are full of stairs.
+00:00:00,000 --> 00:00:00,169
+Hi,
 
 2
-00:00:01,707 --> 00:00:04,427
-For a student in a wheelchair, on crutches,
+00:00:00,169 --> 00:00:07,101
+we're StepFree - a step-free route planner for schools - built for Cosmo Hacks 2026 in the Middle and High School division.
 
 3
-00:00:04,427 --> 00:00:06,956
-or a parent visiting for the first time,
+00:00:07,101 --> 00:00:10,088
+We think getting to class shouldn't depend on stairs,
 
 4
-00:00:06,956 --> 00:00:10,371
-a normal school day can turn into a maze of dead ends.
+00:00:10,088 --> 00:00:12,624
+or on an elevator that happens to be working.
 
 5
-00:00:10,371 --> 00:00:12,648
-Floor plans show rooms - not routes.
+00:00:13,040 --> 00:00:14,747
+Schools are full of stairs.
 
 6
-00:00:13,056 --> 00:00:16,419
-This is StepFree: an accessible route planner for schools.
+00:00:14,747 --> 00:00:17,467
+For a student in a wheelchair, on crutches,
 
 7
-00:00:16,419 --> 00:00:18,970
-Pick where you are and where you want to go,
+00:00:17,467 --> 00:00:19,996
+or a parent visiting for the first time,
 
 8
-00:00:18,970 --> 00:00:23,376
-and it finds a path that avoids stairs - across floors, through an elevator.
+00:00:19,996 --> 00:00:23,411
+a normal school day can turn into a maze of dead ends.
 
 9
-00:00:23,783 --> 00:00:28,543
-Here is Science Lab 101 on the ground floor, heading to Room 211 upstairs.
+00:00:23,411 --> 00:00:25,688
+Floor plans show rooms - not routes.
 
 10
-00:00:28,543 --> 00:00:33,046
-StepFree draws the route right on the floor plan and lists every step:
+00:00:26,102 --> 00:00:29,465
+This is StepFree: an accessible route planner for schools.
 
 11
-00:00:33,046 --> 00:00:36,906
-enter Elevator B, take it up to Floor 2, arrive at Room 211.
+00:00:29,465 --> 00:00:32,016
+Pick where you are and where you want to go,
 
 12
-00:00:36,906 --> 00:00:39,479
-Switch floors and the route follows you.
+00:00:32,016 --> 00:00:36,422
+and it finds a path that avoids stairs - across floors, through an elevator.
 
 13
-00:00:39,893 --> 00:00:41,131
-But elevators break.
+00:00:36,838 --> 00:00:41,598
+Here is Science Lab 101 on the ground floor, heading to Room 211 upstairs.
 
 14
-00:00:41,131 --> 00:00:42,988
-This route goes up Elevator B,
+00:00:41,598 --> 00:00:46,101
+StepFree draws the route right on the floor plan and lists every step:
 
 15
-00:00:42,988 --> 00:00:47,939
-so mark B out of service - and StepFree reroutes immediately through Elevator A.
+00:00:46,101 --> 00:00:49,961
+enter Elevator B, take it up to Floor 2, arrive at Room 211.
 
 16
-00:00:47,939 --> 00:00:51,776
-Mark both out, and it is honest: no step-free route right now.
+00:00:49,961 --> 00:00:52,534
+Switch floors and the route follows you.
 
 17
-00:00:51,776 --> 00:00:53,818
-It still offers the stairs route,
+00:00:52,935 --> 00:00:54,173
+But elevators break.
 
 18
-00:00:53,818 --> 00:00:56,789
-instead of quietly sending you into a stairwell.
+00:00:54,173 --> 00:00:56,030
+This route goes up Elevator B,
 
 19
-00:00:57,195 --> 00:01:01,061
-Anyone can report a problem: a blocked ramp, a closed entrance,
+00:00:56,030 --> 00:01:00,981
+so mark B out of service - and StepFree reroutes immediately through Elevator A.
 
 20
-00:01:01,061 --> 00:01:03,393
-a broken elevator - even with a photo.
+00:01:00,981 --> 00:01:04,818
+Mark both out, and it is honest: no step-free route right now.
 
 21
-00:01:03,393 --> 00:01:07,995
-Reported places are marked on the map and avoided by the router right away.
+00:01:04,818 --> 00:01:06,860
+It still offers the stairs route,
 
 22
-00:01:08,399 --> 00:01:10,195
-And every school is different.
+00:01:06,860 --> 00:01:09,831
+instead of quietly sending you into a stairwell.
 
 23
-00:01:10,195 --> 00:01:13,608
-In edit mode you can add places, drag them, connect them,
+00:01:10,231 --> 00:01:14,097
+Anyone can report a problem: a blocked ramp, a closed entrance,
 
 24
-00:01:13,608 --> 00:01:16,662
-rename them - then export the whole school as JSON.
+00:01:14,097 --> 00:01:16,429
+a broken elevator - even with a photo.
 
 25
-00:01:16,662 --> 00:01:20,135
-Edits are saved locally and used by the planner instantly.
+00:01:16,429 --> 00:01:21,031
+Reported places are marked on the map and avoided by the router right away.
 
 26
-00:01:20,538 --> 00:01:23,493
-Under the hood, the school is a weighted graph.
+00:01:21,444 --> 00:01:23,240
+And every school is different.
 
 27
-00:01:23,493 --> 00:01:26,510
-Rooms, hallways, stairs and elevators are nodes;
+00:01:23,240 --> 00:01:26,653
+In edit mode you can add places, drag them, connect them,
 
 28
-00:01:26,510 --> 00:01:30,156
-walkable connections are edges with an accessibility flag.
+00:01:26,653 --> 00:01:29,707
+rename them - then export the whole school as JSON.
 
 29
-00:01:30,156 --> 00:01:36,631
-Routing is A star with a binary heap - and an exhaustive test proves it matches Dijkstra on every pair.
+00:01:29,707 --> 00:01:33,180
+Edits are saved locally and used by the planner instantly.
 
 30
-00:01:36,631 --> 00:01:39,397
-It is Next dot J S, TypeScript and Tailwind,
+00:01:33,593 --> 00:01:36,548
+Under the hood, the school is a weighted graph.
 
 31
-00:01:39,397 --> 00:01:43,986
-and the interface passes an axe accessibility audit with zero violations.
+00:01:36,548 --> 00:01:39,565
+Rooms, hallways, stairs and elevators are nodes;
 
 32
-00:01:44,391 --> 00:01:48,978
-StepFree is for students with mobility needs, injured students, visitors,
+00:01:39,565 --> 00:01:43,211
+walkable connections are edges with an accessibility flag.
 
 33
-00:01:48,978 --> 00:01:50,863
-and staff who give directions.
+00:01:43,211 --> 00:01:49,686
+Routing is A star with a binary heap - and an exhaustive test proves it matches Dijkstra on every pair.
 
 34
-00:01:50,863 --> 00:01:53,502
-Next, schools will upload their own plans,
+00:01:49,686 --> 00:01:52,452
+It is Next dot J S, TypeScript and Tailwind,
 
 35
-00:01:53,502 --> 00:01:56,581
-and outages will update live across the building.
+00:01:52,452 --> 00:01:57,041
+and the interface passes an axe accessibility audit with zero violations.
 
 36
-00:01:56,581 --> 00:02:00,163
-StepFree - because the shortest path isn't the only path.
+00:01:57,451 --> 00:02:02,038
+StepFree is for students with mobility needs, injured students, visitors,
 
 37
-00:02:00,163 --> 00:02:03,807
+00:02:02,038 --> 00:02:03,923
+and staff who give directions.
+
+38
+00:02:03,923 --> 00:02:06,562
+Next, schools will upload their own plans,
+
+39
+00:02:06,562 --> 00:02:09,641
+and outages will update live across the building.
+
+40
+00:02:09,641 --> 00:02:13,223
+StepFree - because the shortest path isn't the only path.
+
+41
+00:02:13,223 --> 00:02:16,867
 Try it at rantax-shavesh dot github dot io slash stepfree.
+
+42
+00:02:17,780 --> 00:02:20,193
+StepFree is live at the link on screen,
+
+43
+00:02:20,193 --> 00:02:24,585
+and the whole project is open source on GitHub - both are on this card.
+
+44
+00:02:24,585 --> 00:02:28,297
+Built for Cosmo Hacks 2026, Middle and High School division.
+
+45
+00:02:28,297 --> 00:02:31,143
+Map your own school, report a broken elevator,
+
+46
+00:02:31,143 --> 00:02:33,247
+and help someone skip a staircase.
+
+47
+00:02:33,247 --> 00:02:34,484
+Thanks for watching.

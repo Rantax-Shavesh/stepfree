@@ -6,12 +6,14 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const { chromium } = require("playwright");
 
 const project = path.join(__dirname, "..", "..");
 const outDir = path.join(project, "demo-out");
 const baseUrl = process.env.BASE_URL || "http://localhost:3000";
 const durations = JSON.parse(fs.readFileSync(path.join(outDir, "audio", "durations.json"), "utf8"));
+const cardUrl = (name) => pathToFileURL(path.join(__dirname, name)).href;
 
 // Start from a clean video folder so assemble.mjs always picks this recording.
 fs.rmSync(path.join(outDir, "video"), { recursive: true, force: true });
@@ -74,9 +76,17 @@ fs.rmSync(path.join(outDir, "video"), { recursive: true, force: true });
     if (wait > 0) await t(wait);
   };
 
+  // 0. Title card, then straight into the app (the app is on screen within
+  //    the first ~10 seconds, while the intro narration is still playing).
+  await page.goto(cardUrl("title.html"));
+  await page.waitForLoadState("load");
+  await t(300);
+  startScene("intro");
+  await pace(8);
   await page.goto(baseUrl);
   await page.waitForSelector('svg[role="img"]');
-  await t(700);
+  await t(400);
+  await endScene("intro");
 
   // 1. Problem: quietly explore the map.
   startScene("problem");
@@ -197,6 +207,14 @@ fs.rmSync(path.join(outDir, "video"), { recursive: true, force: true });
   await moveMouse(960, 320, 1300);
   await t(1200);
   await endScene("close");
+
+  // 9. End card with the live app and source links.
+  await page.goto(cardUrl("endcard.html"));
+  await page.waitForLoadState("load");
+  await t(400);
+  startScene("outro");
+  await t(500);
+  await endScene("outro");
 
   await context.close();
   await browser.close();

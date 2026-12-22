@@ -1,5 +1,9 @@
 [
   {
+    "id": "intro",
+    "text": "Hi, we're StepFree - a step-free route planner for schools - built for Cosmo Hacks 2026 in the Middle and High School division. We think getting to class shouldn't depend on stairs, or on an elevator that happens to be working."
+  },
+  {
     "id": "problem",
     "text": "Schools are full of stairs. For a student in a wheelchair, on crutches, or a parent visiting for the first time, a normal school day can turn into a maze of dead ends. Floor plans show rooms - not routes."
   },
@@ -30,5 +34,9 @@
   {
     "id": "close",
     "text": "StepFree is for students with mobility needs, injured students, visitors, and staff who give directions. Next, schools will upload their own plans, and outages will update live across the building. StepFree - because the shortest path isn't the only path. Try it at rantax-shavesh dot github dot io slash stepfree."
+  },
+  {
+    "id": "outro",
+    "text": "StepFree is live at the link on screen, and the whole project is open source on GitHub - both are on this card. Built for Cosmo Hacks 2026, Middle and High School division. Map your own school, report a broken elevator, and help someone skip a staircase. Thanks for watching."
   }
 ]

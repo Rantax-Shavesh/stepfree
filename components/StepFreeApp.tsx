@@ -2,6 +2,7 @@
 
 import { Accessibility } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BASE_PATH } from "@/lib/base-path";
 import { findRoute } from "@/lib/graph";
 import {
   addPlace,
@@ -605,6 +606,8 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
               onRemoveReport={removeReport}
               storageBlocked={reportsBlocked}
               shareParams={shareParams}
+              outageEdgeIds={outElevatorEdgeIds}
+              dialogOpen={reportOpen}
             />
           )}
         </div>
@@ -632,8 +635,14 @@ export function StepFreeApp({ school: initialSchool }: { school: School }) {
         </div>
       </main>
 
-      <footer className="mx-auto max-w-7xl px-5 pb-8 text-xs text-muted sm:px-8">
-        Built for Cosmo Hacks 2026. Cedar Grove High School is a fictional demo school.
+      <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-5 pb-8 text-xs text-muted sm:px-8">
+        <p>Built for Cosmo Hacks 2026. Cedar Grove High School is a fictional demo school.</p>
+        <a
+          href={`${BASE_PATH}/accessibility`}
+          className="rounded-md font-medium underline-offset-4 transition hover:text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-route"
+        >
+          Accessibility
+        </a>
       </footer>
 
       <ReportDialog open={reportOpen} places={places} onClose={closeReport} onAdd={addReport} />
